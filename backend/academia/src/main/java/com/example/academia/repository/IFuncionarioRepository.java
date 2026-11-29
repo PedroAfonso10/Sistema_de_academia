@@ -10,4 +10,6 @@ import java.util.List;
 @Repository
 public interface IFuncionarioRepository extends JpaRepository<Funcionario, Long> {
     List<Funcionario> findByPerfil(Perfil perfil);
+    List<Funcionario> findByAtivoTrue();
+    List<Funcionario> findByPerfilAndAtivoTrue(Perfil perfil);
 }
