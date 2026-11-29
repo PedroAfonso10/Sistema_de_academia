@@ -48,19 +48,18 @@ public class SecurityConfig {
                         // Públicos
                         .requestMatchers(HttpMethod.POST, "/auth/login", "/alunos/autocadastro").permitAll()
                         .requestMatchers(HttpMethod.GET, "/planos/**", "/modalidades/**").permitAll()
+                        .requestMatchers("/error").permitAll()
 
                         // Somente admin
                         .requestMatchers("/planos/**", "/modalidades/**").hasRole("ADMIN")
                         .requestMatchers("/funcionarios/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/alunos/todos").hasRole("ADMIN")
 
                         // Funcionário e admin
-                        .requestMatchers(HttpMethod.POST, "/alunos").hasRole("FUNCIONARIO")
+                        .requestMatchers(HttpMethod.POST, "/alunos/cadastros").hasRole("FUNCIONARIO")
                         .requestMatchers(HttpMethod.GET, "/alunos").hasRole("FUNCIONARIO")
                         .requestMatchers(HttpMethod.PATCH, "/alunos/*/desativar", "/alunos/*/reativar").hasRole("FUNCIONARIO")
                         .requestMatchers(HttpMethod.PUT, "/auth/contas/*").hasRole("FUNCIONARIO")
-                        .requestMatchers(HttpMethod.POST, "/pagamentos").hasRole("FUNCIONARIO")
-
-                        .requestMatchers("/error").permitAll()
 
                         // Demais rotas: autenticado. Regras finas (propriedade) ficam no Service.
                         .anyRequest().authenticated())
