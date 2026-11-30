@@ -34,7 +34,7 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.OK).body(LoginResponseDTO.builder().token(token).build());
     }
 
-    @PutMapping("/senha/{pessoaId}")
+    @PutMapping("/senha")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void alterarSenha(@AuthenticationPrincipal UsuarioAutenticado solicitante,
                              @RequestBody @Valid AlterarSenhaRequestDTO dto) {
