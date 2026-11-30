@@ -33,4 +33,8 @@ public class FuncionarioRequestDTO {
     @NotNull(message = "Perfil é obrigatório (FUNCIONARIO ou ADMIN)")
     private Perfil perfil;
 
+    @NotBlank(message = "Senha é obrigatória")
+    @Size(min = 6, max = 72, message = "Senha deve ter entre 6 e 72 caracteres")
+    private String senha;
+
 }
