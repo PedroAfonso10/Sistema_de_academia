@@ -1,5 +1,6 @@
 package com.example.academia.model.entity;
 
+import com.example.academia.exception.BusinessRuleException;
 import com.example.academia.model.enums.StatusContrato;
 import jakarta.persistence.*;
 import lombok.*;
@@ -7,10 +8,6 @@ import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * EVOLUÇÃO: substituir IllegalArgumentException/IllegalStateException
- * por exceções personalizadas de domínio.
- */
 @Entity
 @Table(name = "contrato")
 @Getter
@@ -83,7 +80,7 @@ public class Contrato {
 
     private void validarContratoAtivo(String acao) {
         if (!isAtivo()) {
-            throw new IllegalStateException(
+            throw new BusinessRuleException(
                     "Não é possível " + acao + " um contrato com status " + this.statusContrato + ".");
         }
     }
