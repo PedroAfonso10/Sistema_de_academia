@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Painel do funcionário</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+    <span class="topbar__marca">Academia</span>
+    <div class="topbar__acoes">
+        <span class="topbar__papel" id="saudacao">Funcionário</span>
+        <a class="btn btn--ghost btn--sm" id="link-admin" href="admin.html" hidden>Painel admin</a>
+        <button class="btn btn--ghost btn--sm" id="btn-sair" type="button">Sair</button>
+    </div>
+</header>
+
+<main class="container">
+    <h1>Painel do funcionário</h1>
+
+    <div class="abas" role="tablist">
+        <button class="aba" role="tab" data-aba="alunos" aria-selected="true">Alunos</button>
+        <button class="aba" role="tab" data-aba="contratos" aria-selected="false">Contratos</button>
+        <button class="aba" role="tab" data-aba="pagamentos" aria-selected="false">Pagamentos</button>
+        <button class="aba" role="tab" data-aba="catalogo" aria-selected="false">Planos e modalidades</button>
+        <button class="aba" role="tab" data-aba="dados" aria-selected="false">Meus dados</button>
+        <button class="aba" role="tab" data-aba="senha" aria-selected="false">Senha</button>
+    </div>
+
+    <!-- Alunos -->
+    <section id="aba-alunos" role="tabpanel">
+        <div class="card">
+            <div class="card__cabecalho">
+                <h2>Alunos</h2>
+                <div class="topbar__acoes">
+                    <label style="display:flex;gap:8px;align-items:center;font-weight:600">
+                        <input type="checkbox" id="chk-inativos" style="width:auto"> Mostrar inativos
+                    </label>
+                    <button class="btn btn--sm" id="btn-novo-aluno" type="button">Cadastrar aluno</button>
+                </div>
+            </div>
+            <div class="campo"><input id="busca-alunos" type="search" placeholder="Filtrar por nome, e-mail ou CPF" aria-label="Filtrar alunos"></div>
+            <div class="tabela-wrap">
+                <table>
+                    <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Situação</th><th>Ações</th></tr></thead>
+                    <tbody id="tb-alunos"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contratos -->
+    <section id="aba-contratos" role="tabpanel" hidden>
+        <div class="card">
+            <div class="card__cabecalho">
+                <h2>Contratos</h2>
+                <button class="btn btn--sm" id="btn-novo-contrato" type="button">Novo contrato</button>
+            </div>
+            <div class="tabela-wrap">
+                <table>
+                    <thead><tr><th>#</th><th>Aluno</th><th>Plano</th><th>Início</th><th>Fim</th><th>Situação</th><th>Ações</th></tr></thead>
+                    <tbody id="tb-contratos"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pagamentos -->
+    <section id="aba-pagamentos" role="tabpanel" hidden>
+        <div class="card">
+            <div class="card__cabecalho">
+                <h2>Pagamentos</h2>
+                <button class="btn btn--sm" id="btn-novo-pagamento" type="button">Registrar pagamento</button>
+            </div>
+            <form id="form-filtro-contrato" class="grid-form" novalidate>
+                <div class="campo">
+                    <label for="filtro-contrato">Filtrar por contrato</label>
+                    <input id="filtro-contrato" type="number" min="1" placeholder="Número do contrato">
+                </div>
+                <div class="campo" style="justify-content:flex-end;flex-direction:row;gap:8px;align-items:flex-end">
+                    <button class="btn btn--ghost" type="submit">Filtrar</button>
+                    <button class="btn btn--ghost" type="button" id="btn-limpar-filtro">Limpar</button>
+                </div>
+            </form>
+            <div class="tabela-wrap">
+                <table>
+                    <thead><tr><th>Contrato</th><th>Data</th><th>Valor</th><th>Forma</th><th>Situação</th></tr></thead>
+                    <tbody id="tb-pagamentos"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Catálogo (leitura) -->
+    <section id="aba-catalogo" role="tabpanel" hidden>
+        <div class="card">
+            <div class="card__cabecalho"><h2>Planos</h2></div>
+            <div class="tabela-wrap">
+                <table>
+                    <thead><tr><th>Plano</th><th>Descrição</th><th>Valor</th><th>Situação</th></tr></thead>
+                    <tbody id="tb-planos"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__cabecalho"><h2>Modalidades</h2></div>
+            <div class="tabela-wrap">
+                <table>
+                    <thead><tr><th>Modalidade</th><th>Descrição</th><th>Situação</th></tr></thead>
+                    <tbody id="tb-modalidades"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Meus dados -->
+    <section id="aba-dados" role="tabpanel" hidden>
+        <div class="card">
+            <div class="card__cabecalho"><h2>Meus dados</h2></div>
+            <div id="erro-dados" class="alerta" role="alert" hidden></div>
+            <form id="form-dados" novalidate>
+                <div id="campos-dados" class="grid-form"></div>
+                <button class="btn" type="submit">Salvar alterações</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Senha -->
+    <section id="aba-senha" role="tabpanel" hidden>
+        <div class="card" style="max-width:460px">
+            <div class="card__cabecalho"><h2>Alterar senha</h2></div>
+            <div id="erro-senha" class="alerta" role="alert" hidden></div>
+            <form id="form-senha" novalidate>
+                <div class="campo"><label for="senha-atual">Senha atual</label>
+                    <input id="senha-atual" type="password" autocomplete="current-password" required></div>
+                <div class="campo"><label for="senha-nova">Nova senha</label>
+                    <input id="senha-nova" type="password" autocomplete="new-password" required></div>
+                <div class="campo"><label for="senha-confirma">Confirmar nova senha</label>
+                    <input id="senha-confirma" type="password" autocomplete="new-password" required></div>
+                <button class="btn" type="submit">Alterar senha</button>
+            </form>
+        </div>
+    </section>
+</main>
+
+<script src="js/routes.js"></script>
+<script src="js/api.js"></script>
+<script src="js/funcionario.js"></script>
+</body>
+</html>
