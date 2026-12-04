@@ -22,6 +22,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -35,13 +36,15 @@ public class ContratoService {
     private final IPlanoRepository iplanoRepository;
     private final IContratoMapper icontratoMapper;
     private final Map<TipoInicioContrato, ContratoFactory> fabricas;
+    private final Clock clock;
 
     public ContratoService(IContratoRepository icontratoRepository,
                            IAlunoRepository ialunoRepository,
                            IPlanoRepository iplanoRepository,
                            IContratoMapper icontratoMapper,
                            ContratoImediatoFactory imediatoFactory,
-                           ContratoAgendadoFactory agendadoFactory) {
+                           ContratoAgendadoFactory agendadoFactory,
+                           Clock clock) {
         this.icontratoRepository = icontratoRepository;
         this.ialunoRepository = ialunoRepository;
         this.iplanoRepository = iplanoRepository;
@@ -49,6 +52,7 @@ public class ContratoService {
         this.fabricas = Map.of(
                 TipoInicioContrato.IMEDIATO, imediatoFactory,
                 TipoInicioContrato.PROXIMO_MES, agendadoFactory);
+        this.clock = clock;
     }
 
     @Transactional
@@ -158,6 +162,6 @@ public class ContratoService {
     }
 
     private void encerrarSeVencido(Contrato contrato) {
-        contrato.encerrarSeVencido(LocalDate.now());
+        contrato.encerrarSeVencido(LocalDate.now(clock));
     }
 }
