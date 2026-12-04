@@ -10,7 +10,7 @@
         escolhaAdmin.hidden = false;
     }
 
-    /* ALUNO -> aluno.html | FUNCIONARIO -> professor.html | ADMIN -> escolha (admin.html ou professor.html) */
+    /* ALUNO -> aluno.html | FUNCIONARIO -> funcionario.html | ADMIN -> escolha (admin.html ou funcionario.html) */
     function redirecionar(sessao) {
         if (sessao.papel === "ADMIN") {
             mostrarEscolhaAdmin();
