@@ -8,6 +8,7 @@ import com.example.academia.mapper.IContratoMapper;
 import com.example.academia.model.entity.Aluno;
 import com.example.academia.model.entity.Contrato;
 import com.example.academia.model.entity.Plano;
+import com.example.academia.model.enums.Papel;
 import com.example.academia.model.enums.StatusContrato;
 import com.example.academia.model.enums.TipoInicioContrato;
 import com.example.academia.pattern.factory.ContratoAgendadoFactory;
@@ -16,6 +17,8 @@ import com.example.academia.pattern.factory.ContratoImediatoFactory;
 import com.example.academia.repository.IAlunoRepository;
 import com.example.academia.repository.IContratoRepository;
 import com.example.academia.repository.IPlanoRepository;
+import com.example.academia.security.UsuarioAutenticado;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,7 +52,9 @@ public class ContratoService {
     }
 
     @Transactional
-    public ContratoResponseDTO assinar(ContratoRequestDTO contratoDTO) {
+    public ContratoResponseDTO assinar(ContratoRequestDTO contratoDTO, UsuarioAutenticado solicitante) {
+        validarPermissaoParaAssinar(solicitante, contratoDTO.getAlunoId());
+
         Aluno aluno = buscarAluno(contratoDTO.getAlunoId());
         Plano plano = buscarPlano(contratoDTO.getPlanoId());
 
@@ -69,26 +74,26 @@ public class ContratoService {
 
     // Pode encerrar contratos vencidos
     @Transactional
-    public List<ContratoResponseDTO> listarContratos() {
-        List<Contrato> contratos = icontratoRepository.findAll();
+    public List<ContratoResponseDTO> listarContratos(UsuarioAutenticado solicitante) {
+        List<Contrato> contratos = solicitante.getPapel() == Papel.ALUNO
+                ? icontratoRepository.findAllByAlunoId(solicitante.getId())
+                : icontratoRepository.findAll();
         contratos.forEach(this::encerrarSeVencido);
 
-        return contratos.stream()
-                .map(icontratoMapper::toResponse)
-                .toList();
+        return contratos.stream().map(icontratoMapper::toResponse).toList();
     }
 
     @Transactional
-    public ContratoResponseDTO buscarPorId(long contratoId) {
-        Contrato contrato = buscarEntidadePorId(contratoId);
+    public ContratoResponseDTO buscarPorId(long contratoId, UsuarioAutenticado solicitante) {
+        Contrato contrato = buscarContratoPermitido(contratoId, solicitante);
         encerrarSeVencido(contrato);
 
         return icontratoMapper.toResponse(contrato);
     }
 
     @Transactional
-    public void cancelar(long contratoId) {
-        Contrato contrato = buscarEntidadePorId(contratoId);
+    public void cancelar(long contratoId, UsuarioAutenticado solicitante) {
+        Contrato contrato = buscarContratoPermitido(contratoId, solicitante);
         encerrarSeVencido(contrato);
 
         contrato.cancelar();
@@ -110,6 +115,23 @@ public class ContratoService {
         return iplanoRepository.findById(planoId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Plano não encontrado com o id: " + planoId));
+    }
+
+    private Contrato buscarContratoPermitido(long contratoId, UsuarioAutenticado solicitante) {
+        Contrato contrato = buscarEntidadePorId(contratoId);
+
+        if (solicitante.getPapel() == Papel.ALUNO
+                && !contrato.getAluno().getId().equals(solicitante.getId())) {
+            throw new AccessDeniedException("Aluno só pode acessar os próprios contratos");
+        }
+        return contrato;
+    }
+
+    // Aluno só assina o próprio contrato; funcionário e admin assinam por qualquer aluno
+    private void validarPermissaoParaAssinar(UsuarioAutenticado solicitante, Long alunoId) {
+        if (solicitante.getPapel() == Papel.ALUNO && !solicitante.getId().equals(alunoId)) {
+            throw new AccessDeniedException("Aluno só pode assinar o próprio contrato");
+        }
     }
 
     private void validarAlunoAtivo(Aluno aluno) {
