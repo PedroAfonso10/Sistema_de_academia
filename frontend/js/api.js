@@ -132,7 +132,8 @@ function extrairMensagem(dados, status) {
         if (Array.isArray(dados.errors) && dados.errors.length) {
             return dados.errors.map((e) => e.defaultMessage || e.message || e).join(" · ");
         }
-        const texto = dados.mensagem || dados.message || dados.erro || dados.error || dados.detail;
+        // "error" fica de fora: no erro padrão do Spring ele é só "Bad Request", "Forbidden" etc.
+        const texto = dados.mensagem || dados.message || dados.erro || dados.detail;
         if (texto) return String(texto);
     }
     if (typeof dados === "string" && dados.trim()) return dados;
