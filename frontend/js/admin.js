@@ -3,35 +3,53 @@
     if (!sessao) return;
 
     /* ============================================================
-     * AJUSTES DE CONTRATO COM O BACKEND (suposições)
-     * Edite apenas esta seção se os nomes de campos forem diferentes.
+     * CONTRATO COM O BACKEND (conforme os DTOs)
      * ============================================================ */
     const CAMPOS_NOVA_PESSOA = [
         { nome: "nome", rotulo: "Nome completo", tipo: "text", obrigatorio: true },
         { nome: "email", rotulo: "E-mail", tipo: "email", obrigatorio: true },
         { nome: "cpf", rotulo: "CPF", tipo: "text", obrigatorio: true },
-        { nome: "telefone", rotulo: "Telefone", tipo: "tel" },
-        { nome: "dataNascimento", rotulo: "Data de nascimento", tipo: "date" },
+        { nome: "dataNascimento", rotulo: "Data de nascimento", tipo: "date", obrigatorio: true },
         { nome: "senha", rotulo: "Senha inicial", tipo: "password", obrigatorio: true },
+    ];
+    // FuncionarioRequestDTO exige também o perfil.
+    const CAMPOS_NOVO_FUNCIONARIO = [
+        ...CAMPOS_NOVA_PESSOA,
+        { nome: "perfil", rotulo: "Perfil", tipo: "select", obrigatorio: true,
+            opcoes: [{ valor: "FUNCIONARIO", rotulo: "Funcionário" }, { valor: "ADMIN", rotulo: "Administrador" }] },
+    ];
+    // PessoaAtualizarRequestDTO: só estes três campos são alteráveis.
+    const CAMPOS_PESSOA = (p) => [
+        { nome: "nome", rotulo: "Nome completo", tipo: "text", valor: p.nome },
+        { nome: "email", rotulo: "E-mail", tipo: "email", valor: p.email },
+        { nome: "dataNascimento", rotulo: "Data de nascimento", tipo: "date", valor: p.dataNascimento },
     ];
     const CAMPOS_MODALIDADE = (m = {}) => [
         { nome: "nome", rotulo: "Nome", tipo: "text", obrigatorio: true, valor: m.nome },
-        { nome: "descricao", rotulo: "Descrição", tipo: "text", valor: m.descricao },
+        { nome: "descricao", rotulo: "Descrição", tipo: "text", obrigatorio: true, valor: m.descricao },
     ];
-    const CAMPOS_PLANO = (p = {}) => [
-        { nome: "nome", rotulo: "Nome", tipo: "text", obrigatorio: true, valor: p.nome },
-        { nome: "descricao", rotulo: "Descrição", tipo: "text", valor: p.descricao },
-        { nome: "valor", rotulo: "Valor (R$)", tipo: "number", step: "0.01", obrigatorio: true, valor: pick(p, ["valor", "preco", "valorMensal"], "") },
-        { nome: "duracaoMeses", rotulo: "Duração (meses)", tipo: "number", step: "1", obrigatorio: true, valor: pick(p, ["duracaoMeses", "meses"], "") },
-    ];
-    // PUT /auth/contas/{pessoaId}: credenciais de acesso da pessoa
+    // PlanoRequestDTO: nome, valorMensal, duracaoMeses, modalidadeIds (não há "descricao").
+    const CAMPOS_PLANO = async (p = {}) => {
+        const vinculadas = (p.modalidades || []).map((m) => m.id);
+        // Inativas só aparecem se já estiverem no plano (o backend permite mantê-las).
+        const modalidades = toList(await apiFetch(ROUTES.modalidades.base))
+            .filter((m) => m.ativo || vinculadas.includes(m.id));
+        return [
+            { nome: "nome", rotulo: "Nome", tipo: "text", obrigatorio: true, valor: p.nome },
+            { nome: "valorMensal", rotulo: "Valor mensal (R$)", tipo: "number", step: "0.01", obrigatorio: true, valor: p.valorMensal },
+            { nome: "duracaoMeses", rotulo: "Duração (meses)", tipo: "number", step: "1", obrigatorio: true, valor: p.duracaoMeses },
+            { nome: "modalidadeIds", rotulo: "Modalidades", tipo: "checkboxes",
+                opcoes: modalidades.map((m) => ({ valor: m.id, rotulo: m.ativo ? m.nome : `${m.nome} (inativa)`, marcado: vinculadas.includes(m.id) })) },
+        ];
+    };
+    // PUT /auth/contas/{pessoaId}: CriarContaRequestDTO só tem "senha".
     const CAMPOS_CONTA = [
-        { nome: "identificador", rotulo: "Novo identificador (login)", tipo: "text" },
-        { nome: "senha", rotulo: "Nova senha", tipo: "password" },
+        { nome: "senha", rotulo: "Nova senha", tipo: "password", obrigatorio: true },
     ];
+    const senhaValida = (s) => !!s && s.length >= 6 && s.length <= 72;
+    const MSG_SENHA = "A senha deve ter entre 6 e 72 caracteres.";
     const corpoNovoContrato = (alunoId, planoId) => ({ alunoId, planoId });
     const corpoAlterarSenha = (atual, nova) => ({ senhaAtual: atual, novaSenha: nova });
-    const CAMPOS_OCULTOS = ["id", "ativo", "papel", "senha", "criadoEm", "atualizadoEm", "dataCadastro", "pessoaId"];
 
     /* ---------- Utilitários ---------- */
     function $(id) { return document.getElementById(id); }
@@ -93,28 +111,17 @@
         return id ? `${prefixo} #${id}` : "—";
     }
 
-    function rotulo(chave) {
-        const s = chave.replace(/([A-Z])/g, " $1").toLowerCase();
-        return s.charAt(0).toUpperCase() + s.slice(1);
-    }
-
-    function camposDinamicos(obj) {
-        return Object.keys(obj)
-            .filter((k) => !CAMPOS_OCULTOS.includes(k) && (obj[k] === null || typeof obj[k] !== "object"))
-            .map((k) => {
-                const ehData = /nascimento|^data/i.test(k);
-                return {
-                    nome: k,
-                    rotulo: rotulo(k),
-                    tipo: /email/i.test(k) ? "email" : ehData ? "date" : "text",
-                    valor: obj[k] == null ? "" : String(obj[k]).slice(0, ehData ? 10 : undefined),
-                };
-            });
-    }
-
     /* ---------- Formulários e modal ---------- */
     function campoHtml(c) {
         const id = `m-${esc(c.nome)}`;
+        if (c.tipo === "checkboxes") {
+            const itens = (c.opcoes || [])
+                .map((o) => `<label style="display:flex;gap:8px;align-items:center;font-weight:500">
+          <input type="checkbox" name="${esc(c.nome)}" value="${esc(o.valor)}" style="width:auto" ${o.marcado ? "checked" : ""}> ${esc(o.rotulo)}</label>`)
+                .join("");
+            return `<div class="campo" role="group" aria-label="${esc(c.rotulo)}"><span style="font-weight:600;font-size:.95rem">${esc(c.rotulo)}</span>
+        ${itens || "<small>Cadastre uma modalidade ativa primeiro.</small>"}</div>`;
+        }
         if (c.tipo === "select") {
             const ops = (c.opcoes || [])
                 .map((o) => `<option value="${esc(o.valor)}">${esc(o.rotulo)}</option>`)
@@ -132,7 +139,13 @@
     function lerForm(form) {
         const corpo = {};
         form.querySelectorAll("[name]").forEach((el) => {
-            const v = el.value.trim();
+            if (el.type === "checkbox") {
+                corpo[el.name] = corpo[el.name] || [];
+                if (el.checked) corpo[el.name].push(Number(el.value));
+                return;
+            }
+            // Senha vai como digitada (o login também não faz trim).
+            const v = el.type === "password" ? el.value : el.value.trim();
             if (v === "") corpo[el.name] = null;
             else corpo[el.name] = el.dataset.num ? Number(v) : v;
         });
@@ -166,10 +179,26 @@
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
             clearError(erro);
+            // O form usa novalidate: confere obrigatórios/formato antes de chamar a API.
+            const invalido = form.querySelector("input:invalid, select:invalid");
+            if (invalido) {
+                showError(`Preencha corretamente o campo "${invalido.labels[0].textContent}".`, erro);
+                return;
+            }
+            const corpo = lerForm(form);
+            if (form.querySelector("[name=modalidadeIds]") && !corpo.modalidadeIds.length) {
+                showError("Selecione ao menos uma modalidade.", erro);
+                return;
+            }
+            if (form.querySelector("[name=senha]") && !senhaValida(corpo.senha)) {
+                showError(MSG_SENHA, erro);
+                return;
+            }
+            if (corpo.cpf) corpo.cpf = corpo.cpf.replace(/\D/g, "");
             const btn = form.querySelector("button[type=submit]");
             btn.disabled = true;
             try {
-                await aoEnviar(lerForm(form), erro);
+                await aoEnviar(corpo, erro);
                 fechar();
             } catch {
                 /* erro já exibido no modal */
@@ -264,12 +293,24 @@
                 }
                 if (!campos) return;
                 abrirModal(cfg.criar.botao, campos, async (corpo, erro) => {
-                    await apiFetch(cfg.criar.rota, {
+                    // Aluno: a senha não faz parte do cadastro, vai depois em /auth/contas/{id}.
+                    const { senha, ...semSenha } = corpo;
+                    const envio = cfg.criar.contaSeparada ? semSenha : corpo;
+                    const criado = await apiFetch(cfg.criar.rota, {
                         method: "POST",
-                        body: cfg.criar.corpo ? cfg.criar.corpo(corpo) : corpo,
+                        body: cfg.criar.corpo ? cfg.criar.corpo(envio) : envio,
                         alvoErro: erro,
                     });
-                    showToast(cfg.criar.sucesso, "ok");
+                    let aviso = null;
+                    if (cfg.criar.contaSeparada) {
+                        try {
+                            await apiFetch(ROUTES.auth.conta(criado.id), { method: "PUT", body: { senha }, silencioso: true });
+                        } catch (e) {
+                            // O registro já existe: não reenviar o cadastro (daria CPF duplicado).
+                            aviso = `Cadastrado, mas a senha não foi salva: ${e.message} Use "Conta de acesso".`;
+                        }
+                    }
+                    showToast(aviso || cfg.criar.sucesso, aviso ? "erro" : "ok");
                     carregar();
                 }, "Salvar");
             });
@@ -284,8 +325,12 @@
 
             if (acao === "editar") {
                 let obj;
-                try { obj = await apiFetch(cfg.editar.rota(id)); } catch { return; }
-                abrirModal(`Editar ${obj.nome || ""}`.trim(), cfg.editar.campos(obj), async (corpo, erro) => {
+                let campos;
+                try {
+                    obj = await apiFetch(cfg.editar.rota(id));
+                    campos = await cfg.editar.campos(obj);
+                } catch { return; }
+                abrirModal(`Editar ${obj.nome || ""}`.trim(), campos, async (corpo, erro) => {
                     await apiFetch(cfg.editar.rota(id), { method: cfg.editar.metodo, body: corpo, alvoErro: erro });
                     showToast("Alterações salvas.", "ok");
                     carregar();
@@ -314,13 +359,9 @@
         return {
             acao: "conta",
             rotulo: "Conta de acesso",
+            visivel: ativo, // o backend recusa (422) criar conta para pessoa inativa
             executar: async (o) => {
                 abrirModal(`Conta de acesso — ${o.nome || "#" + o.id}`, CAMPOS_CONTA, async (corpo, erro) => {
-                    Object.keys(corpo).forEach((k) => corpo[k] === null && delete corpo[k]);
-                    if (!Object.keys(corpo).length) {
-                        showError("Preencha ao menos um campo.", erro);
-                        throw new Error("validacao");
-                    }
                     await apiFetch(ROUTES.auth.conta(o.id), { method: "PUT", body: corpo, alvoErro: erro });
                     showToast("Conta atualizada.", "ok");
                 });
@@ -338,16 +379,16 @@
         titulo: "Funcionários",
         vazio: "Nenhum funcionário cadastrado.",
         comInativos: true,
-        busca: ["nome", "email", "cpf"],
+        busca: ["nome", "email", "perfil"],
         listar: (inativos) => (inativos ? ROUTES.funcionarios.todos : ROUTES.funcionarios.listar),
         colunas: [
             { rotulo: "Nome", render: (o) => `<strong>${esc(pick(o, ["nome"]))}</strong>` },
             { rotulo: "E-mail", render: (o) => esc(pick(o, ["email"])) },
-            { rotulo: "Cargo", render: (o) => esc(pick(o, ["cargo", "funcao"])) },
+            { rotulo: "Perfil", render: (o) => esc(pick(o, ["perfil"])) },
             { rotulo: "Situação", render: badgeAtivo },
         ],
-        criar: { botao: "Cadastrar funcionário", rota: ROUTES.funcionarios.cadastros, campos: CAMPOS_NOVA_PESSOA, sucesso: "Funcionário cadastrado." },
-        editar: { rota: ROUTES.funcionarios.porId, metodo: "PUT", campos: camposDinamicos },
+        criar: { botao: "Cadastrar funcionário", rota: ROUTES.funcionarios.cadastros, campos: CAMPOS_NOVO_FUNCIONARIO, sucesso: "Funcionário cadastrado." },
+        editar: { rota: ROUTES.funcionarios.porId, metodo: "PUT", campos: CAMPOS_PESSOA },
         alternar: {
             ativar: ROUTES.funcionarios.reativar,
             desativar: ROUTES.funcionarios.desativar,
@@ -366,11 +407,11 @@
         colunas: [
             { rotulo: "Nome", render: (o) => `<strong>${esc(pick(o, ["nome"]))}</strong>` },
             { rotulo: "E-mail", render: (o) => esc(pick(o, ["email"])) },
-            { rotulo: "Telefone", render: (o) => esc(pick(o, ["telefone", "celular"])) },
+            { rotulo: "Matrícula", render: (o) => esc(pick(o, ["matricula"])) },
             { rotulo: "Situação", render: badgeAtivo },
         ],
-        criar: { botao: "Cadastrar aluno", rota: ROUTES.alunos.cadastros, campos: CAMPOS_NOVA_PESSOA, sucesso: "Aluno cadastrado." },
-        editar: { rota: ROUTES.alunos.porId, metodo: "PUT", campos: camposDinamicos },
+        criar: { botao: "Cadastrar aluno", rota: ROUTES.alunos.cadastros, campos: CAMPOS_NOVA_PESSOA, sucesso: "Aluno cadastrado.", contaSeparada: true },
+        editar: { rota: ROUTES.alunos.porId, metodo: "PUT", campos: CAMPOS_PESSOA },
         alternar: { ativar: ROUTES.alunos.reativar, desativar: ROUTES.alunos.desativar },
         extras: [acaoConta()],
     });
@@ -395,16 +436,16 @@
         aba: "planos",
         titulo: "Planos",
         vazio: "Nenhum plano cadastrado.",
-        busca: ["nome", "descricao"],
+        busca: ["nome"],
         listar: () => ROUTES.planos.base,
         colunas: [
             { rotulo: "Nome", render: (o) => `<strong>${esc(pick(o, ["nome", "titulo"]))}</strong>` },
-            { rotulo: "Descrição", render: (o) => esc(pick(o, ["descricao"])) },
-            { rotulo: "Valor", render: (o) => moeda(pick(o, ["valor", "preco", "valorMensal"], null)) },
+            { rotulo: "Modalidades", render: (o) => esc((o.modalidades || []).map((m) => m.nome).join(", ") || "—") },
+            { rotulo: "Valor", render: (o) => moeda(o.valorMensal) },
             { rotulo: "Duração", render: (o) => { const m = pick(o, ["duracaoMeses", "meses"], null); return m ? `${esc(m)} meses` : "—"; } },
             { rotulo: "Situação", render: badgeAtivo },
         ],
-        criar: { botao: "Novo plano", rota: ROUTES.planos.base, campos: CAMPOS_PLANO(), sucesso: "Plano criado." },
+        criar: { botao: "Novo plano", rota: ROUTES.planos.base, campos: CAMPOS_PLANO, sucesso: "Plano criado." },
         editar: { rota: ROUTES.planos.porId, metodo: "PATCH", campos: CAMPOS_PLANO },
         alternar: { ativar: ROUTES.planos.ativar, desativar: ROUTES.planos.desativar },
     });
@@ -420,7 +461,7 @@
             { rotulo: "Plano", render: (o) => esc(nomeDe(o, "plano", "planoNome", "nomePlano")) },
             { rotulo: "Início", render: (o) => data(pick(o, ["dataInicio", "inicio"], "")) },
             { rotulo: "Fim", render: (o) => data(pick(o, ["dataFim", "fim", "dataTermino"], "")) },
-            { rotulo: "Situação", render: (o) => badgeSituacao(pick(o, ["situacao", "status"], "")) },
+            { rotulo: "Situação", render: (o) => badgeSituacao(o.statusContrato) },
         ],
         criar: {
             botao: "Novo contrato",
@@ -448,7 +489,7 @@
         extras: [{
             acao: "cancelar",
             rotulo: "Cancelar",
-            visivel: (o) => !String(pick(o, ["situacao", "status"], "")).toUpperCase().startsWith("CANCEL"),
+            visivel: (o) => o.statusContrato === "ATIVO",
             executar: async (o, recarregar, btn) => {
                 if (!confirm(`Cancelar o contrato #${o.id}? Essa ação não pode ser desfeita.`)) return;
                 btn.disabled = true;
@@ -471,7 +512,7 @@
         colunas: [
             { rotulo: "Contrato", render: (o) => esc(pick(o, ["contratoId"], o.contrato && o.contrato.id)) },
             { rotulo: "Data", render: (o) => data(pick(o, ["dataPagamento", "data", "criadoEm"], "")) },
-            { rotulo: "Valor", render: (o) => moeda(pick(o, ["valor", "valorPago"], null)) },
+            { rotulo: "Valor", render: (o) => moeda(o.valorPagamento) },
             { rotulo: "Forma", render: (o) => esc(pick(o, ["formaPagamento", "forma"])) },
             { rotulo: "Situação", render: (o) => badgeSituacao(pick(o, ["situacao", "status"], "REGISTRADO")) },
         ],
@@ -509,6 +550,7 @@
         const atual = $("senha-atual").value;
         const nova = $("senha-nova").value;
         if (!atual || !nova) return showError("Preencha a senha atual e a nova senha.", erro);
+        if (!senhaValida(nova)) return showError(MSG_SENHA, erro);
         if (nova !== $("senha-confirma").value) return showError("A confirmação não confere com a nova senha.", erro);
 
         const btn = e.target.querySelector("button[type=submit]");

@@ -4,21 +4,27 @@
     if (sessao.papel === "ADMIN") $("link-admin").hidden = false;
 
     /* ============================================================
-     * AJUSTES DE CONTRATO COM O BACKEND (suposições)
+     * CONTRATO COM O BACKEND (conforme os DTOs)
      * ============================================================ */
     // Campos do formulário "Cadastrar aluno" (POST /alunos/cadastros).
-    // Edite nome/tipo/obrigatório conforme o DTO do backend.
+    // AlunoRequestDTO. A senha NÃO faz parte dele: vai depois em PUT /auth/contas/{id}.
     const CAMPOS_NOVO_ALUNO = [
         { nome: "nome", rotulo: "Nome completo", tipo: "text", obrigatorio: true },
         { nome: "email", rotulo: "E-mail", tipo: "email", obrigatorio: true },
         { nome: "cpf", rotulo: "CPF", tipo: "text", obrigatorio: true },
-        { nome: "telefone", rotulo: "Telefone", tipo: "tel" },
-        { nome: "dataNascimento", rotulo: "Data de nascimento", tipo: "date" },
+        { nome: "dataNascimento", rotulo: "Data de nascimento", tipo: "date", obrigatorio: true },
         { nome: "senha", rotulo: "Senha inicial", tipo: "password", obrigatorio: true },
     ];
     const corpoNovoContrato = (alunoId, planoId) => ({ alunoId, planoId });
     const corpoAlterarSenha = (atual, nova) => ({ senhaAtual: atual, novaSenha: nova });
-    const CAMPOS_OCULTOS = ["id", "ativo", "papel", "senha", "criadoEm", "atualizadoEm", "dataCadastro", "pessoaId"];
+    // PessoaAtualizarRequestDTO: só estes três campos são alteráveis.
+    const camposPessoa = (p) => [
+        { nome: "nome", rotulo: "Nome completo", tipo: "text", valor: p.nome },
+        { nome: "email", rotulo: "E-mail", tipo: "email", valor: p.email },
+        { nome: "dataNascimento", rotulo: "Data de nascimento", tipo: "date", valor: p.dataNascimento },
+    ];
+    const senhaValida = (s) => s.length >= 6 && s.length <= 72;
+    const MSG_SENHA = "A senha deve ter entre 6 e 72 caracteres.";
 
     /* ---------- Utilitários ---------- */
     function $(id) { return document.getElementById(id); }
@@ -84,11 +90,6 @@
         return id ? `${prefixoId} #${id}` : "—";
     }
 
-    function rotulo(chave) {
-        const s = chave.replace(/([A-Z])/g, " $1").toLowerCase();
-        return s.charAt(0).toUpperCase() + s.slice(1);
-    }
-
     /* ---------- Modal ---------- */
     function abrirModal(titulo, camposHtml, aoEnviar, textoBotao = "Salvar") {
         const fundo = document.createElement("div");
@@ -117,6 +118,12 @@
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
             clearError(erro);
+            // O form usa novalidate: confere obrigatórios/formato antes de chamar a API.
+            const invalido = form.querySelector("input:invalid, select:invalid");
+            if (invalido) {
+                showError(`Preencha corretamente o campo "${invalido.labels[0].textContent}".`, erro);
+                return;
+            }
             const btn = form.querySelector("button[type=submit]");
             btn.disabled = true;
             try {
@@ -143,7 +150,8 @@
     function lerForm(form) {
         const corpo = {};
         form.querySelectorAll("input[name]").forEach((i) => {
-            const v = i.value.trim();
+            // Senha vai como digitada (o login também não faz trim).
+            const v = i.type === "password" ? i.value : i.value.trim();
             corpo[i.name] = v === "" ? null : v;
         });
         return corpo;
@@ -201,10 +209,11 @@
             .map((a) => `<tr>
         <td><strong>${esc(pick(a, ["nome"]))}</strong></td>
         <td>${esc(pick(a, ["email"]))}</td>
-        <td>${esc(pick(a, ["telefone", "celular"]))}</td>
+        <td>${esc(pick(a, ["matricula"]))}</td>
         <td>${badgeAtivo(a)}</td>
         <td>
           <button class="btn btn--ghost btn--sm" data-acao="editar" data-id="${esc(a.id)}">Editar</button>
+          ${ativo(a) ? `<button class="btn btn--ghost btn--sm" data-acao="senha" data-id="${esc(a.id)}">Definir senha</button>` : ""}
           ${ativo(a)
                 ? `<button class="btn btn--danger btn--sm" data-acao="desativar" data-id="${esc(a.id)}">Desativar</button>`
                 : `<button class="btn btn--sm" data-acao="reativar" data-id="${esc(a.id)}">Reativar</button>`}
@@ -213,13 +222,27 @@
             .join("");
     }
 
+    // GET /alunos/todos é exclusivo de ADMIN.
+    $("chk-inativos").closest("label").hidden = sessao.papel !== "ADMIN";
     $("chk-inativos").addEventListener("change", carregarAlunos);
     $("busca-alunos").addEventListener("input", renderAlunos);
 
     $("btn-novo-aluno").addEventListener("click", () => {
         abrirModal("Cadastrar aluno", CAMPOS_NOVO_ALUNO.map(campoHtml).join(""), async (form, erro) => {
-            await apiFetch(ROUTES.alunos.cadastros, { method: "POST", body: lerForm(form), alvoErro: erro });
-            showToast("Aluno cadastrado.", "ok");
+            const { senha, ...aluno } = lerForm(form);
+            aluno.cpf = aluno.cpf.replace(/\D/g, "");
+            if (!senhaValida(senha)) {
+                showError(MSG_SENHA, erro);
+                throw new Error("validacao");
+            }
+            const criado = await apiFetch(ROUTES.alunos.cadastros, { method: "POST", body: aluno, alvoErro: erro });
+            try {
+                await apiFetch(ROUTES.auth.conta(criado.id), { method: "PUT", body: { senha }, silencioso: true });
+                showToast("Aluno cadastrado.", "ok");
+            } catch (e) {
+                // O aluno já existe: não reenviar o cadastro (daria CPF duplicado).
+                showToast(`Aluno cadastrado, mas a senha não foi salva: ${e.message} Use "Definir senha".`, "erro");
+            }
             carregarAlunos();
         }, "Cadastrar");
     });
@@ -231,9 +254,12 @@
 
         if (btn.dataset.acao === "editar") {
             editarAluno(id);
+        } else if (btn.dataset.acao === "senha") {
+            definirSenha(id);
         } else if (btn.dataset.acao === "desativar" || btn.dataset.acao === "reativar") {
             const desativar = btn.dataset.acao === "desativar";
-            if (desativar && !confirm("Desativar este aluno?")) return;
+            const aviso = sessao.papel === "ADMIN" ? "" : " Ele sairá desta lista e a reativação pela tela exige um ADMIN.";
+            if (desativar && !confirm(`Desativar este aluno?${aviso}`)) return;
             btn.disabled = true;
             try {
                 await apiFetch(desativar ? ROUTES.alunos.desativar(id) : ROUTES.alunos.reativar(id), { method: "PATCH" });
@@ -252,18 +278,23 @@
         } catch {
             return;
         }
-        const campos = Object.keys(aluno)
-            .filter((k) => !CAMPOS_OCULTOS.includes(k) && (aluno[k] === null || typeof aluno[k] !== "object"))
-            .map((k) => ({
-                nome: k,
-                rotulo: rotulo(k),
-                tipo: /email/i.test(k) ? "email" : /nascimento|^data/i.test(k) ? "date" : "text",
-                valor: aluno[k] == null ? "" : String(aluno[k]).slice(0, /nascimento|^data/i.test(k) ? 10 : undefined),
-            }));
-        abrirModal(`Editar ${aluno.nome || "aluno"}`, campos.map(campoHtml).join(""), async (form, erro) => {
+        abrirModal(`Editar ${aluno.nome || "aluno"}`, camposPessoa(aluno).map(campoHtml).join(""), async (form, erro) => {
             await apiFetch(ROUTES.alunos.porId(id), { method: "PUT", body: lerForm(form), alvoErro: erro });
             showToast("Aluno atualizado.", "ok");
             carregarAlunos();
+        });
+    }
+
+    function definirSenha(id) {
+        const campo = { nome: "senha", rotulo: "Nova senha", tipo: "password", obrigatorio: true };
+        abrirModal("Definir senha do aluno", campoHtml(campo), async (form, erro) => {
+            const { senha } = lerForm(form);
+            if (!senhaValida(senha)) {
+                showError(MSG_SENHA, erro);
+                throw new Error("validacao");
+            }
+            await apiFetch(ROUTES.auth.conta(id), { method: "PUT", body: { senha }, alvoErro: erro });
+            showToast("Senha definida.", "ok");
         });
     }
 
@@ -281,17 +312,16 @@
             }
             tb.innerHTML = lista
                 .map((c) => {
-                    const cancelado = String(pick(c, ["situacao", "status"], "")).toUpperCase().startsWith("CANCEL");
                     return `<tr>
             <td>${esc(c.id)}</td>
             <td>${esc(nomeDe(c, "aluno", "alunoNome", "nomeAluno"))}</td>
             <td>${esc(nomeDe(c, "plano", "planoNome", "nomePlano"))}</td>
             <td>${data(pick(c, ["dataInicio", "inicio"], ""))}</td>
             <td>${data(pick(c, ["dataFim", "fim", "dataTermino"], ""))}</td>
-            <td>${badgeSituacao(pick(c, ["situacao", "status"], ""))}</td>
+            <td>${badgeSituacao(c.statusContrato)}</td>
             <td>
               <button class="btn btn--ghost btn--sm" data-acao="pagamentos" data-id="${esc(c.id)}">Pagamentos</button>
-              ${cancelado ? "" : `<button class="btn btn--danger btn--sm" data-acao="cancelar" data-id="${esc(c.id)}">Cancelar</button>`}
+              ${c.statusContrato === "ATIVO" ? `<button class="btn btn--danger btn--sm" data-acao="cancelar" data-id="${esc(c.id)}">Cancelar</button>` : ""}
             </td>
           </tr>`;
                 })
@@ -376,7 +406,7 @@
                 .map((p) => `<tr>
           <td>${esc(pick(p, ["contratoId"], p.contrato && p.contrato.id))}</td>
           <td>${data(pick(p, ["dataPagamento", "data", "criadoEm"], ""))}</td>
-          <td>${moeda(pick(p, ["valor", "valorPago"], null))}</td>
+          <td>${moeda(p.valorPagamento)}</td>
           <td>${esc(pick(p, ["formaPagamento", "forma"]))}</td>
           <td>${badgeSituacao(pick(p, ["situacao", "status"], "REGISTRADO"))}</td>
         </tr>`)
@@ -430,7 +460,7 @@
                 tbP.innerHTML = l.length
                     ? l.map((p) => `<tr>
               <td><strong>${esc(pick(p, ["nome", "titulo"]))}</strong></td>
-              <td>${esc(pick(p, ["descricao"]))}</td>
+              <td>${esc((p.modalidades || []).map((m) => m.nome).join(", ") || "—")}</td>
               <td>${moeda(pick(p, ["valor", "preco", "valorMensal"], null))}</td>
               <td>${badgeAtivo(p)}</td></tr>`).join("")
                     : linhaVazia(4, "Nenhum plano cadastrado.");
@@ -458,17 +488,14 @@
         alvo.innerHTML = '<p class="vazio">Carregando…</p>';
         try {
             const perfil = await apiFetch(ROUTES.funcionarios.porId(sessao.id), { alvoErro: $("erro-dados") });
-            const campos = Object.keys(perfil).filter(
-                (k) => !CAMPOS_OCULTOS.includes(k) && (perfil[k] === null || typeof perfil[k] !== "object")
-            );
-            alvo.innerHTML = campos
-                .map((k) => campoHtml({
-                    nome: k,
-                    rotulo: rotulo(k),
-                    tipo: /email/i.test(k) ? "email" : /nascimento|^data/i.test(k) ? "date" : "text",
-                    valor: perfil[k] == null ? "" : String(perfil[k]).slice(0, /nascimento|^data/i.test(k) ? 10 : undefined),
-                }).replace(/id="m-/, 'id="dado-').replace(/for="m-/, 'for="dado-'))
-                .join("");
+            alvo.innerHTML = camposPessoa(perfil)
+                    .map((c) => campoHtml(c).replace(/id="m-/, 'id="dado-').replace(/for="m-/, 'for="dado-'))
+                    .join("") +
+                // Somente leitura (sem name, não vão no PUT).
+                [["perfil", "Perfil", perfil.perfil], ["admissao", "Data de admissão", data(perfil.dataAdmissao)]]
+                    .map(([id, rotulo, valor]) => `<div class="campo"><label for="dado-${id}">${rotulo}</label>
+                      <input id="dado-${id}" value="${esc(valor)}" disabled></div>`)
+                    .join("");
         } catch {
             alvo.innerHTML = "";
         }
@@ -497,6 +524,7 @@
         const atual = $("senha-atual").value;
         const nova = $("senha-nova").value;
         if (!atual || !nova) return showError("Preencha a senha atual e a nova senha.", erro);
+        if (!senhaValida(nova)) return showError(MSG_SENHA, erro);
         if (nova !== $("senha-confirma").value) return showError("A confirmação não confere com a nova senha.", erro);
 
         const btn = e.target.querySelector("button[type=submit]");
