@@ -17,9 +17,8 @@ public interface IContratoRepository extends JpaRepository<Contrato, Long> {
     List<Contrato> findAllByAlunoIdAndStatusContrato(Long alunoId, StatusContrato statusContrato);
 
     // Carrega aluno e plano na mesma consulta
-    @Override
     @EntityGraph(attributePaths = {"aluno", "plano"})
-    List<Contrato> findAll();
+    List<Contrato> findAllByAlunoId(Long alunoId);
 
     // Atalhos para chamar no Service
     default boolean existsContratoAtivoPorAluno(Long alunoId) {
