@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Entrar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="login">
+    <section class="login__marca">
+        <div class="login__logo">Academia</div>
+        <div>
+            <h1>Seu treino, seu plano.</h1>
+        </div>
+        <p>Acompanhe contratos, pagamentos e modalidades em um só lugar.</p>
+    </section>
+
+    <section class="login__painel">
+        <!-- Formulário de login -->
+        <form id="form-login" class="login__form" novalidate>
+            <h2>Entrar na sua conta</h2>
+            <p>Use seu identificador e sua senha.</p>
+
+            <div id="erro" class="alerta" role="alert" hidden></div>
+
+            <div class="campo">
+                <label for="identificador">Identificador</label>
+                <input id="identificador" name="identificador" type="text" autocomplete="username" required autofocus>
+            </div>
+
+            <div class="campo">
+                <label for="senha">Senha</label>
+                <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+            </div>
+
+            <button id="btn-entrar" class="btn btn--block" type="submit">Entrar</button>
+        </form>
+
+        <!-- Escolha de painel (somente ADMIN) -->
+        <div id="escolha-admin" class="login__form" hidden>
+            <h2>Para onde você quer ir?</h2>
+            <p>Como administrador, você pode acessar os dois painéis.</p>
+            <div class="escolha">
+                <a class="btn" href="admin.html">Painel do administrador<small>Funcionários, alunos, planos e contratos</small></a>
+                <a class="btn btn--ghost" href="professor.html">Painel do professor<small>Rotina de atendimento</small></a>
+                <button id="btn-sair" class="btn btn--ghost btn--sm" type="button">Sair</button>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script src="js/routes.js"></script>
+<script src="js/api.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>
