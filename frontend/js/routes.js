@@ -55,7 +55,7 @@ const ROUTES = {
 
 const PAGINAS_POR_PAPEL = {
     ALUNO: "aluno.html",
-    FUNCIONARIO: "professor.html",
+    FUNCIONARIO: "funcionario.html",
     ADMIN: "admin.html",
 };
 
