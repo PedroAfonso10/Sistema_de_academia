@@ -99,6 +99,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/alunos/*/desativar", "/alunos/*/reativar").hasRole("FUNCIONARIO")
                         .requestMatchers(HttpMethod.PUT, "/auth/contas/*").hasRole("FUNCIONARIO")
 
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
+                                "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         // Autenticado (ALUNO, FUNCIONARIO, ADMIN)
                         // GET/PUT /alunos/{id}, PUT /auth/senha, /v1/contratos/**, /v1/pagamentos/**:
                         .anyRequest().authenticated())
