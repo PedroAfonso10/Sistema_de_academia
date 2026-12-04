@@ -9,6 +9,7 @@ import com.example.academia.mapper.IPlanoMapper;
 import com.example.academia.model.entity.Modalidade;
 import com.example.academia.model.entity.Plano;
 import com.example.academia.model.entity.PlanoModalidade;
+import com.example.academia.repository.IContratoRepository;
 import com.example.academia.repository.IModalidadeRepository;
 import com.example.academia.repository.IPlanoModalidadeRepository;
 import com.example.academia.repository.IPlanoRepository;
@@ -33,6 +34,7 @@ public class PlanoService {
     private final IPlanoModalidadeRepository iplanoModalidadeRepository;
     private final IModalidadeRepository imodalidadeRepository;
     private final IPlanoMapper iplanoMapper;
+    private final IContratoRepository icontratoRepository;
 
     @Transactional
     public PlanoResponseDTO cadastrar(PlanoRequestDTO planoDTO) {
@@ -109,6 +111,8 @@ public class PlanoService {
         if (!plano.isAtivo()) {
             throw new BusinessRuleException("Plano já está desativado");
         }
+
+        validarSemContratosAtivos(planoId);
 
         plano.desativar();
     }
@@ -207,6 +211,12 @@ public class PlanoService {
         if (!plano.isAtivo()) {
             throw new BusinessRuleException(
                     "Não é possível atualizar um plano desativado. Ative-o primeiro");
+        }
+    }
+
+    private void validarSemContratosAtivos(long planoId) {
+        if (icontratoRepository.existsContratoAtivoPorPlano(planoId)) {
+            throw new BusinessRuleException("Não é possível desativar um plano com contratos ativos");
         }
     }
 
