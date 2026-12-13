@@ -1,0 +1,43 @@
+/* ===== Design Tokens ===== */
+:root {
+    color-scheme: light dark;
+    --bg: #f3f4f7;
+    --surface: #ffffff;
+    --ink: #101828;
+    --ink-soft: #52607a;
+    --line: #d9dde6;
+    --accent: #2f4bff;
+    --accent-ink: #ffffff;
+    --accent-soft: #e6e9ff;
+    --ok: #1b7a57;
+    --ok-soft: #dff3ea;
+    --danger: #b8322a;
+    --danger-ink: #ffffff;
+    --danger-soft: #fbe5e3;
+    --warn-soft: #fff1d6;
+    --shadow: 0 6px 24px rgba(16, 24, 40, .18);
+    --backdrop: rgba(10, 14, 25, .55);
+    --radius: 10px;
+    --font: "Archivo", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0e1320;
+        --surface: #161d2e;
+        --ink: #eef1f8;
+        --ink-soft: #9aa6c0;
+        --line: #2a3350;
+        --accent: #6f82ff;
+        --accent-ink: #0b1020;
+        --accent-soft: #232c55;
+        --ok: #55c79b;
+        --ok-soft: #153a2e;
+        --danger: #ff8a80;
+        --danger-ink: #0b1020;
+        --danger-soft: #3d1d1b;
+        --warn-soft: #3b2f12;
+        --shadow: 0 8px 28px rgba(0, 0, 0, .45);
+        --backdrop: rgba(4, 7, 15, .72);
+    }
+}
