@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Criar conta de aluno</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="login">
+    <section class="login__marca">
+        <div class="login__logo">Academia</div>
+        <div>
+            <h1>Comece hoje a treinar.</h1>
+        </div>
+        <p>Crie sua conta de aluno para consultar planos, contratar e acompanhar suas mensalidades.</p>
+    </section>
+
+    <section class="login__painel">
+        <form id="form-autocadastro" class="login__form login__form--largo" novalidate>
+            <h2>Criar conta de aluno</h2>
+            <p>Preencha seus dados para fazer seu cadastro.</p>
+
+            <div id="erro" class="alerta" role="alert" hidden></div>
+            <div id="sucesso" class="alerta alerta--ok" role="status" hidden></div>
+
+            <div class="campo">
+                <label for="nome">Nome completo</label>
+                <input id="nome" name="nome" type="text" maxlength="100" autocomplete="name" required autofocus>
+            </div>
+
+            <div class="grid-form">
+                <div class="campo">
+                    <label for="cpf">CPF</label>
+                    <input id="cpf" name="cpf" type="text" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" required>
+                    <small>Informe os 11 dígitos do CPF.</small>
+                </div>
+
+                <div class="campo">
+                    <label for="data-nascimento">Data de nascimento</label>
+                    <input id="data-nascimento" name="dataNascimento" type="date" autocomplete="bday" required>
+                </div>
+            </div>
+
+            <div class="campo">
+                <label for="email">E-mail</label>
+                <input id="email" name="email" type="email" maxlength="100" autocomplete="email" required>
+            </div>
+
+            <div class="grid-form">
+                <div class="campo">
+                    <label for="senha">Senha</label>
+                    <input id="senha" name="senha" type="password" minlength="6" maxlength="72" autocomplete="new-password" required>
+                    <small>De 6 a 72 caracteres.</small>
+                </div>
+
+                <div class="campo">
+                    <label for="confirmar-senha">Confirmar senha</label>
+                    <input id="confirmar-senha" name="confirmarSenha" type="password" minlength="6" maxlength="72" autocomplete="new-password" required>
+                </div>
+            </div>
+
+            <button id="btn-cadastrar" class="btn btn--block" type="submit">Criar conta</button>
+
+            <p class="login__rodape">Já tem uma conta? <a href="login.html">Voltar para o login</a></p>
+        </form>
+    </section>
+</main>
+
+<script src="js/routes.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/autocadastro.js"></script>
+</body>
+</html>
