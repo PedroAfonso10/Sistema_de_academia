@@ -60,6 +60,7 @@
             setToken(dados.token);
             const sessao = getSessao();
             if (!sessao) {
+                clearToken();
                 showError("Token inválido recebido do servidor.", erro);
                 return;
             }

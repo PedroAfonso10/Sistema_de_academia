@@ -39,12 +39,13 @@ function getSessao() {
     const token = getToken();
     if (!token) return null;
     const payload = decodeJwt(token);
-    if (!payload || !payload.papel) return null;
+    const id = payload ? Number(payload.sub) : NaN;
+    if (!payload || !payload.papel || !Number.isFinite(id)) return null;
     if (payload.exp && payload.exp * 1000 < Date.now()) {
         clearToken();
         return null;
     }
-    return { id: Number(payload.sub), papel: payload.papel, exp: payload.exp };
+    return { id, papel: payload.papel, exp: payload.exp };
 }
 
 function logout() {
@@ -83,13 +84,25 @@ function showToast(mensagem, tipo = "erro") {
     setTimeout(() => el.remove(), 5000);
 }
 
+function setAlert(alvo, mensagem) {
+    alvo.textContent = mensagem;
+    alvo.hidden = false;
+}
+
 /* Mostra o erro dentro de um elemento (ex.: #erro do formulário) ou, sem alvo, como toast. */
 function showError(mensagem, alvo) {
     if (alvo) {
-        alvo.textContent = mensagem;
-        alvo.hidden = false;
+        setAlert(alvo, mensagem);
     } else {
         showToast(mensagem, "erro");
+    }
+}
+
+function showSuccess(mensagem, alvo) {
+    if (alvo) {
+        setAlert(alvo, mensagem);
+    } else {
+        showToast(mensagem, "ok");
     }
 }
 
