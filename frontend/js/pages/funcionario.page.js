@@ -1,31 +1,45 @@
-(function () {
-    const sessao = requireAuth(["FUNCIONARIO", "ADMIN"]);
-    if (!sessao) return;
+import { logout, requireAuth } from "../core/auth.storage.js";
+import { FORMAS_PAGAMENTO } from "../core/config.js";
+import { MSG_SENHA, corpoNovoContrato } from "../domain/constants.js";
+import {
+    ativo,
+    formatarData,
+    formatarFormaPagamento,
+    formatarModalidades,
+    moeda,
+} from "../domain/formatters.js";
+import {
+    senhaValida,
+    validarDadosAtualizacaoPessoa,
+    validarDadosCadastroPessoa,
+    validarNumeroContrato,
+} from "../domain/validators.js";
+import { AlunoService } from "../services/aluno.service.js";
+import { AuthService } from "../services/auth.service.js";
+import { ContratoService } from "../services/contrato.service.js";
+import { FuncionarioService } from "../services/funcionario.service.js";
+import { ModalidadeService } from "../services/modalidade.service.js";
+import { PagamentoService } from "../services/pagamento.service.js";
+import { PlanoService } from "../services/plano.service.js";
+import { carregarSaudacao, configurarAlterarSenha, configurarMeusDados } from "../ui/account.ui.js";
+import { abrirDetalhesContrato, abrirDetalhesPlano } from "../ui/details.ui.js";
+import { $, badgeAtivo, badgeSituacao, esc, linhaVazia } from "../ui/dom.js";
+import { showError, showToast } from "../ui/feedback.js";
+import { CAMPOS_CONTA, CAMPOS_NOVA_PESSOA, CAMPOS_PESSOA } from "../ui/form.js";
+import { abrirModal } from "../ui/modal.js";
+import { configurarAbas } from "../ui/tabs.js";
+
+const sessao = requireAuth(["FUNCIONARIO", "ADMIN"]);
+if (sessao) {
     if (sessao.papel === "ADMIN") $("link-admin").hidden = false;
 
-    /* ============================================================
-     * CONTRATO COM O BACKEND (conforme os DTOs)
-     * ============================================================ */
-    // AlunoRequestDTO: nome, cpf, email, dataNascimento. A senha vai depois em PUT /auth/contas/{id}.
-    const CAMPOS_NOVO_ALUNO = [
-        { nome: "nome", rotulo: "Nome completo", tipo: "text", obrigatorio: true, maxlength: NOME_MAX },
-        { nome: "email", rotulo: "E-mail", tipo: "email", obrigatorio: true, maxlength: EMAIL_MAX },
-        { nome: "cpf", rotulo: "CPF", tipo: "text", obrigatorio: true, placeholder: "000.000.000-00" },
-        { nome: "dataNascimento", rotulo: "Data de nascimento", tipo: "date", obrigatorio: true },
-        { nome: "senha", rotulo: "Senha inicial", tipo: "password", obrigatorio: true },
-    ];
-
-    /* ============================================================
-     * ALUNOS
-     * ============================================================ */
     let alunosCache = [];
 
     async function carregarAlunos() {
         const tb = $("tb-alunos");
         tb.innerHTML = linhaVazia(5, "Carregando…");
         try {
-            const rota = $("chk-inativos").checked ? ROUTES.alunos.todos : ROUTES.alunos.listar;
-            alunosCache = toList(await apiFetch(rota));
+            alunosCache = await AlunoService.listar($("chk-inativos").checked);
             renderAlunos();
         } catch {
             tb.innerHTML = linhaVazia(5, "Não foi possível carregar os alunos.");
@@ -68,27 +82,18 @@
     $("busca-alunos").addEventListener("input", renderAlunos);
 
     $("btn-novo-aluno").addEventListener("click", () => {
-        abrirModal("Cadastrar aluno", CAMPOS_NOVO_ALUNO, async (corpo, erro) => {
+        abrirModal("Cadastrar aluno", CAMPOS_NOVA_PESSOA, async (corpo, erro) => {
             const falha = validarDadosCadastroPessoa(corpo, { exigirSenha: true });
             if (falha) {
                 showError(falha, erro);
                 throw new Error("validacao");
             }
             const { senha, ...aluno } = corpo;
-            const criado = await apiFetch(ROUTES.alunos.cadastros, {
-                method: "POST",
-                body: aluno,
-                alvoErro: erro,
-            });
+            const criado = await AlunoService.cadastrar(aluno, { alvoErro: erro });
             try {
-                await apiFetch(ROUTES.auth.conta(criado.id), {
-                    method: "PUT",
-                    body: { senha },
-                    silencioso: true,
-                });
+                await AuthService.definirSenhaConta(criado.id, senha, { silencioso: true });
                 showToast("Aluno cadastrado.", "ok");
             } catch (e) {
-                // O aluno já existe: não reenviar o cadastro (daria CPF duplicado).
                 showToast(`Aluno cadastrado, mas a senha não foi salva: ${e.message} Use "Definir senha".`, "erro");
             }
             carregarAlunos();
@@ -111,7 +116,7 @@
 
             btn.disabled = true;
             try {
-                await apiFetch(desativar ? ROUTES.alunos.desativar(id) : ROUTES.alunos.reativar(id), { method: "PATCH" });
+                await (desativar ? AlunoService.desativar(id) : AlunoService.ativar(id));
                 showToast(desativar ? "Aluno desativado." : "Aluno reativado.", "ok");
                 carregarAlunos();
             } catch {
@@ -123,7 +128,7 @@
     async function editarAluno(id) {
         let aluno;
         try {
-            aluno = await apiFetch(ROUTES.alunos.porId(id));
+            aluno = await AlunoService.buscarPorId(id);
         } catch {
             return;
         }
@@ -133,39 +138,28 @@
                 showError(falha, erro);
                 throw new Error("validacao");
             }
-            await apiFetch(ROUTES.alunos.porId(id), { method: "PUT", body: corpo, alvoErro: erro });
+            await AlunoService.atualizar(id, corpo, { alvoErro: erro });
             showToast("Aluno atualizado.", "ok");
             carregarAlunos();
         });
     }
 
     function definirSenha(id) {
-        abrirModal(
-            "Definir senha do aluno",
-            [{ nome: "senha", rotulo: "Nova senha", tipo: "password", obrigatorio: true }],
-            async (corpo, erro) => {
-                if (!senhaValida(corpo.senha)) {
-                    showError(MSG_SENHA, erro);
-                    throw new Error("validacao");
-                }
-                await apiFetch(ROUTES.auth.conta(id), {
-                    method: "PUT",
-                    body: { senha: corpo.senha },
-                    alvoErro: erro,
-                });
-                showToast("Senha definida.", "ok");
+        abrirModal("Definir senha do aluno", CAMPOS_CONTA, async (corpo, erro) => {
+            if (!senhaValida(corpo.senha)) {
+                showError(MSG_SENHA, erro);
+                throw new Error("validacao");
             }
-        );
+            await AuthService.definirSenhaConta(id, corpo.senha, { alvoErro: erro });
+            showToast("Senha definida.", "ok");
+        });
     }
 
-    /* ============================================================
-     * CONTRATOS
-     * ============================================================ */
     async function carregarContratos() {
         const tb = $("tb-contratos");
         tb.innerHTML = linhaVazia(7, "Carregando…");
         try {
-            const lista = toList(await apiFetch(ROUTES.contratos.base));
+            const lista = await ContratoService.listar();
             if (!lista.length) {
                 tb.innerHTML = linhaVazia(7, "Nenhum contrato registrado. Crie o primeiro em Novo contrato.");
                 return;
@@ -175,8 +169,8 @@
             <td>${esc(c.id)}</td>
             <td>${esc(c.nomeAluno || "—")}</td>
             <td>${esc(c.nomePlano || "—")}</td>
-            <td>${data(c.dataInicio)}</td>
-            <td>${data(c.dataFim)}</td>
+            <td>${formatarData(c.dataInicio)}</td>
+            <td>${formatarData(c.dataFim)}</td>
             <td>${badgeSituacao(c.statusContrato)}</td>
             <td>
               <button class="btn btn--ghost btn--sm" data-acao="detalhes" data-id="${esc(c.id)}">Detalhes</button>
@@ -204,7 +198,7 @@
             if (!confirm(`Cancelar o contrato #${id}? Essa ação não pode ser desfeita.`)) return;
             btn.disabled = true;
             try {
-                await apiFetch(ROUTES.contratos.cancelar(id), { method: "PATCH" });
+                await ContratoService.cancelar(id);
                 showToast("Contrato cancelado.", "ok");
                 carregarContratos();
             } catch {
@@ -218,8 +212,8 @@
         let planos;
         try {
             [alunos, planos] = await Promise.all([
-                apiFetch(ROUTES.alunos.listar).then(toList),
-                apiFetch(ROUTES.planos.base).then(toList),
+                AlunoService.listar(false),
+                PlanoService.listar(),
             ]);
         } catch {
             return;
@@ -254,11 +248,7 @@
                 },
             ],
             async (corpo, erro) => {
-                await apiFetch(ROUTES.contratos.base, {
-                    method: "POST",
-                    body: corpoNovoContrato(corpo.alunoId, corpo.planoId),
-                    alvoErro: erro,
-                });
+                await ContratoService.criar(corpoNovoContrato(corpo.alunoId, corpo.planoId), { alvoErro: erro });
                 showToast("Contrato criado.", "ok");
                 carregarContratos();
             },
@@ -266,22 +256,21 @@
         );
     });
 
-    /* ============================================================
-     * PAGAMENTOS
-     * ============================================================ */
     async function carregarPagamentos() {
         const tb = $("tb-pagamentos");
         const filtroTexto = $("filtro-contrato").value.trim();
         const contratoId = filtroTexto ? Number(filtroTexto) : null;
-        if (filtroTexto && (!Number.isInteger(contratoId) || contratoId < 1)) {
-            showToast("Informe um número de contrato válido.", "erro");
-            return;
+        if (filtroTexto) {
+            const falhaFiltro = validarNumeroContrato(contratoId);
+            if (falhaFiltro) {
+                showToast(falhaFiltro, "erro");
+                return;
+            }
         }
 
         tb.innerHTML = linhaVazia(5, "Carregando…");
         try {
-            const rota = contratoId ? ROUTES.pagamentos.porContrato(contratoId) : ROUTES.pagamentos.base;
-            const lista = toList(await apiFetch(rota));
+            const lista = await PagamentoService.listar(contratoId);
             if (!lista.length) {
                 tb.innerHTML = linhaVazia(5, contratoId ? "Nenhum pagamento neste contrato." : "Nenhum pagamento registrado.");
                 return;
@@ -289,7 +278,7 @@
             tb.innerHTML = lista
                 .map((p) => `<tr>
           <td>${esc(p.contratoId)}</td>
-          <td>${data(p.dataPagamento)}</td>
+          <td>${formatarData(p.dataPagamento)}</td>
           <td>${moeda(p.valorPagamento)}</td>
           <td>${esc(formatarFormaPagamento(p.formaPagamento))}</td>
           <td>${badgeSituacao("REGISTRADO")}</td>
@@ -331,15 +320,15 @@
                 },
             ],
             async (corpo, erro) => {
-                if (!Number.isInteger(corpo.contratoId) || corpo.contratoId < 1) {
-                    showError("Informe um número de contrato válido.", erro);
+                const falha = validarNumeroContrato(corpo.contratoId);
+                if (falha) {
+                    showError(falha, erro);
                     throw new Error("validacao");
                 }
-                await apiFetch(ROUTES.pagamentos.base, {
-                    method: "POST",
-                    body: { contratoId: corpo.contratoId, formaPagamento: corpo.formaPagamento },
-                    alvoErro: erro,
-                });
+                await PagamentoService.registrar(
+                    { contratoId: corpo.contratoId, formaPagamento: corpo.formaPagamento },
+                    { alvoErro: erro }
+                );
                 showToast("Pagamento registrado.", "ok");
                 carregarPagamentos();
             },
@@ -347,18 +336,14 @@
         );
     });
 
-    /* ============================================================
-     * CATÁLOGO (somente leitura)
-     * ============================================================ */
     async function carregarCatalogo() {
         const tbP = $("tb-planos");
         const tbM = $("tb-modalidades");
         tbP.innerHTML = linhaVazia(5, "Carregando…");
         tbM.innerHTML = linhaVazia(3, "Carregando…");
 
-        apiFetch(ROUTES.planos.base)
-            .then((d) => {
-                const l = toList(d);
+        PlanoService.listar()
+            .then((l) => {
                 tbP.innerHTML = l.length
                     ? l.map((p) => `<tr>
               <td><strong>${esc(p.nome)}</strong></td>
@@ -372,9 +357,8 @@
                 tbP.innerHTML = linhaVazia(5, "Não foi possível carregar os planos.");
             });
 
-        apiFetch(ROUTES.modalidades.base)
-            .then((d) => {
-                const l = toList(d);
+        ModalidadeService.listar()
+            .then((l) => {
                 tbM.innerHTML = l.length
                     ? l.map((m) => `<tr>
               <td><strong>${esc(m.nome)}</strong></td>
@@ -393,18 +377,15 @@
         abrirDetalhesPlano(btn.dataset.detalhePlano);
     });
 
-    /* ============================================================
-     * MEUS DADOS / SENHA
-     * ============================================================ */
     const carregarDados = configurarMeusDados({
-        rota: ROUTES.funcionarios.porId(sessao.id),
+        buscarPerfil: (opcoes) => FuncionarioService.buscarPorId(sessao.id, opcoes),
+        atualizarPerfil: (dados, opcoes) => FuncionarioService.atualizar(sessao.id, dados, opcoes),
         camposSomenteLeitura: (perfil) => [
             ["perfil", "Perfil", perfil.perfil],
-            ["admissao", "Data de admissão", data(perfil.dataAdmissao)],
+            ["admissao", "Data de admissão", formatarData(perfil.dataAdmissao)],
         ],
     });
 
-    /* ---------- Abas & Início ---------- */
     const carregadores = {
         alunos: carregarAlunos,
         contratos: carregarContratos,
@@ -419,5 +400,5 @@
     configurarAlterarSenha();
 
     abrirAba("alunos");
-    carregarSaudacao(ROUTES.funcionarios.porId(sessao.id), "Funcionário");
-})();
+    carregarSaudacao((opcoes) => FuncionarioService.buscarPorId(sessao.id, opcoes), "Funcionário");
+}

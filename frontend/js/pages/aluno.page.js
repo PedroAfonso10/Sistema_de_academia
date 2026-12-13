@@ -1,8 +1,27 @@
-(function () {
-    const sessao = requireAuth(["ALUNO"]);
-    if (!sessao) return;
+import { logout, requireAuth } from "../core/auth.storage.js";
+import { FORMAS_PAGAMENTO } from "../core/config.js";
+import { corpoNovoContrato } from "../domain/constants.js";
+import {
+    ativo,
+    formatarCpf,
+    formatarData,
+    formatarFormaPagamento,
+    formatarModalidades,
+    moeda,
+} from "../domain/formatters.js";
+import { AlunoService } from "../services/aluno.service.js";
+import { ContratoService } from "../services/contrato.service.js";
+import { ModalidadeService } from "../services/modalidade.service.js";
+import { PagamentoService } from "../services/pagamento.service.js";
+import { PlanoService } from "../services/plano.service.js";
+import { carregarSaudacao, configurarAlterarSenha, configurarMeusDados } from "../ui/account.ui.js";
+import { abrirDetalhesContrato, abrirDetalhesPlano } from "../ui/details.ui.js";
+import { $, badgeSituacao, esc, linhaVazia } from "../ui/dom.js";
+import { showToast } from "../ui/feedback.js";
+import { configurarAbas } from "../ui/tabs.js";
 
-    /* ---------- Contratos ---------- */
+const sessao = requireAuth(["ALUNO"]);
+if (sessao) {
     let contratosCache = [];
     let contratoAberto = null;
 
@@ -10,7 +29,7 @@
         const tb = $("tb-contratos");
         tb.innerHTML = linhaVazia(5, "Carregando…");
         try {
-            contratosCache = toList(await apiFetch(ROUTES.contratos.base));
+            contratosCache = await ContratoService.listar();
             if (!contratosCache.length) {
                 tb.innerHTML = linhaVazia(5, "Você ainda não tem contratos. Escolha um plano na aba Planos.");
                 return;
@@ -20,8 +39,8 @@
                     const podeCancelar = c.statusContrato === "ATIVO";
                     return `<tr>
             <td>${esc(c.nomePlano || "—")}</td>
-            <td>${data(c.dataInicio)}</td>
-            <td>${data(c.dataFim)}</td>
+            <td>${formatarData(c.dataInicio)}</td>
+            <td>${formatarData(c.dataFim)}</td>
             <td>${badgeSituacao(c.statusContrato)}</td>
             <td>
               <button class="btn btn--ghost btn--sm" data-acao="detalhes" data-id="${esc(c.id)}">Detalhes</button>
@@ -49,7 +68,7 @@
             if (!confirm("Cancelar este contrato? Essa ação não pode ser desfeita.")) return;
             btn.disabled = true;
             try {
-                await apiFetch(ROUTES.contratos.cancelar(id), { method: "PATCH" });
+                await ContratoService.cancelar(id);
                 showToast("Contrato cancelado.", "ok");
                 if (contratoAberto === id) fecharPagamentos();
                 carregarContratos();
@@ -59,7 +78,6 @@
         }
     });
 
-    /* ---------- Pagamentos ---------- */
     $("forma-pagamento").innerHTML = FORMAS_PAGAMENTO.map(
         (f) => `<option value="${esc(f)}">${esc(formatarFormaPagamento(f))}</option>`
     ).join("");
@@ -85,7 +103,7 @@
         const tb = $("tb-pagamentos");
         tb.innerHTML = linhaVazia(4, "Carregando…");
         try {
-            const lista = toList(await apiFetch(ROUTES.pagamentos.porContrato(contratoAberto)));
+            const lista = await PagamentoService.listarPorContrato(contratoAberto);
             if (!lista.length) {
                 tb.innerHTML = linhaVazia(4, "Nenhum pagamento registrado neste contrato.");
                 return;
@@ -93,7 +111,7 @@
             tb.innerHTML = lista
                 .map(
                     (p) => `<tr>
-            <td>${data(p.dataPagamento)}</td>
+            <td>${formatarData(p.dataPagamento)}</td>
             <td>${moeda(p.valorPagamento)}</td>
             <td>${esc(formatarFormaPagamento(p.formaPagamento))}</td>
             <td>${badgeSituacao("REGISTRADO")}</td>
@@ -114,28 +132,24 @@
         const btn = e.target.querySelector("button[type=submit]");
         btn.disabled = true;
         try {
-            await apiFetch(ROUTES.pagamentos.base, {
-                method: "POST",
-                body: {
-                    contratoId: Number(contratoAberto),
-                    formaPagamento: $("forma-pagamento").value,
-                },
+            await PagamentoService.registrar({
+                contratoId: Number(contratoAberto),
+                formaPagamento: $("forma-pagamento").value,
             });
             showToast("Pagamento registrado.", "ok");
             carregarPagamentos();
         } catch {
-            /* erro exibido pelo apiFetch */
+            /* erro exibido pelo manipulador HTTP */
         } finally {
             btn.disabled = false;
         }
     });
 
-    /* ---------- Planos ---------- */
     async function carregarPlanos() {
         const tb = $("tb-planos");
         tb.innerHTML = linhaVazia(5, "Carregando…");
         try {
-            const lista = toList(await apiFetch(ROUTES.planos.base)).filter(ativo);
+            const lista = (await PlanoService.listar()).filter(ativo);
             if (!lista.length) {
                 tb.innerHTML = linhaVazia(5, "Nenhum plano disponível no momento.");
                 return;
@@ -171,10 +185,7 @@
 
         btn.disabled = true;
         try {
-            await apiFetch(ROUTES.contratos.base, {
-                method: "POST",
-                body: corpoNovoContrato(sessao.id, Number(btn.dataset.plano)),
-            });
+            await ContratoService.criar(corpoNovoContrato(sessao.id, Number(btn.dataset.plano)));
             showToast("Contrato criado. Registre o pagamento na aba Meus contratos.", "ok");
             abrirAba("contratos");
         } catch {
@@ -182,12 +193,11 @@
         }
     });
 
-    /* ---------- Modalidades ---------- */
     async function carregarModalidades() {
         const tb = $("tb-modalidades");
         tb.innerHTML = linhaVazia(2, "Carregando…");
         try {
-            const lista = toList(await apiFetch(ROUTES.modalidades.base)).filter(ativo);
+            const lista = (await ModalidadeService.listar()).filter(ativo);
             tb.innerHTML = lista.length
                 ? lista
                     .map((m) => `<tr><td><strong>${esc(m.nome)}</strong></td><td>${esc(m.descricao || "—")}</td></tr>`)
@@ -198,16 +208,15 @@
         }
     }
 
-    /* ---------- Meus dados ---------- */
     const carregarDados = configurarMeusDados({
-        rota: ROUTES.alunos.porId(sessao.id),
+        buscarPerfil: (opcoes) => AlunoService.buscarPorId(sessao.id, opcoes),
+        atualizarPerfil: (dados, opcoes) => AlunoService.atualizar(sessao.id, dados, opcoes),
         camposSomenteLeitura: (perfil) => [
             ["cpf", "CPF", formatarCpf(perfil.cpf)],
             ["matricula", "Matrícula", perfil.matricula],
         ],
     });
 
-    /* ---------- Abas & Início ---------- */
     const carregadores = {
         contratos: carregarContratos,
         planos: carregarPlanos,
@@ -221,5 +230,5 @@
     configurarAlterarSenha();
 
     abrirAba("contratos");
-    carregarSaudacao(ROUTES.alunos.porId(sessao.id), "Aluno");
-})();
+    carregarSaudacao((opcoes) => AlunoService.buscarPorId(sessao.id, opcoes), "Aluno");
+}
