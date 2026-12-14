@@ -21,16 +21,16 @@
 <main class="container">
     <h1>Área do aluno</h1>
 
-    <div class="abas" role="tablist">
-        <button class="aba" role="tab" data-aba="contratos" aria-selected="true">Meus contratos</button>
-        <button class="aba" role="tab" data-aba="planos" aria-selected="false">Planos</button>
-        <button class="aba" role="tab" data-aba="modalidades" aria-selected="false">Modalidades</button>
-        <button class="aba" role="tab" data-aba="dados" aria-selected="false">Meus dados</button>
-        <button class="aba" role="tab" data-aba="senha" aria-selected="false">Senha</button>
+    <div class="abas" role="tablist" aria-label="Seções da área do aluno">
+        <button class="aba" id="tab-contratos" type="button" role="tab" data-aba="contratos" aria-controls="aba-contratos" aria-selected="true">Meus contratos</button>
+        <button class="aba" id="tab-planos" type="button" role="tab" data-aba="planos" aria-controls="aba-planos" aria-selected="false">Planos</button>
+        <button class="aba" id="tab-modalidades" type="button" role="tab" data-aba="modalidades" aria-controls="aba-modalidades" aria-selected="false">Modalidades</button>
+        <button class="aba" id="tab-dados" type="button" role="tab" data-aba="dados" aria-controls="aba-dados" aria-selected="false">Meus dados</button>
+        <button class="aba" id="tab-senha" type="button" role="tab" data-aba="senha" aria-controls="aba-senha" aria-selected="false">Senha</button>
     </div>
 
     <!-- Contratos + pagamentos -->
-    <section id="aba-contratos" role="tabpanel">
+    <section id="aba-contratos" role="tabpanel" aria-labelledby="tab-contratos">
         <div class="card">
             <div class="card__cabecalho"><h2>Contratos</h2></div>
             <div class="tabela-wrap">
@@ -53,12 +53,12 @@
                 </table>
             </div>
 
-            <form id="form-pagamento" class="grid-form" style="margin-top:18px" novalidate>
+            <form id="form-pagamento" class="grid-form mt-md" novalidate>
                 <div class="campo">
                     <label for="forma-pagamento">Forma de pagamento</label>
                     <select id="forma-pagamento" required></select>
                 </div>
-                <div class="campo" style="justify-content:flex-end">
+                <div class="campo campo--acoes">
                     <button class="btn" type="submit">Registrar pagamento</button>
                 </div>
             </form>
@@ -66,12 +66,12 @@
     </section>
 
     <!-- Planos -->
-    <section id="aba-planos" role="tabpanel" hidden>
+    <section id="aba-planos" role="tabpanel" aria-labelledby="tab-planos" hidden>
         <div class="card">
             <div class="card__cabecalho"><h2>Planos disponíveis</h2></div>
             <div class="tabela-wrap">
                 <table>
-                    <thead><tr><th>Plano</th><th>Descrição</th><th>Valor</th><th>Duração</th><th></th></tr></thead>
+                    <thead><tr><th>Plano</th><th>Modalidades</th><th>Valor</th><th>Duração</th><th>Ações</th></tr></thead>
                     <tbody id="tb-planos"></tbody>
                 </table>
             </div>
@@ -79,7 +79,7 @@
     </section>
 
     <!-- Modalidades -->
-    <section id="aba-modalidades" role="tabpanel" hidden>
+    <section id="aba-modalidades" role="tabpanel" aria-labelledby="tab-modalidades" hidden>
         <div class="card">
             <div class="card__cabecalho"><h2>Modalidades</h2></div>
             <div class="tabela-wrap">
@@ -92,7 +92,7 @@
     </section>
 
     <!-- Dados -->
-    <section id="aba-dados" role="tabpanel" hidden>
+    <section id="aba-dados" role="tabpanel" aria-labelledby="tab-dados" hidden>
         <div class="card">
             <div class="card__cabecalho"><h2>Meus dados</h2></div>
             <div id="erro-dados" class="alerta" role="alert" hidden></div>
@@ -104,8 +104,8 @@
     </section>
 
     <!-- Senha -->
-    <section id="aba-senha" role="tabpanel" hidden>
-        <div class="card" style="max-width:460px">
+    <section id="aba-senha" role="tabpanel" aria-labelledby="tab-senha" hidden>
+        <div class="card card--estreito">
             <div class="card__cabecalho"><h2>Alterar senha</h2></div>
             <div id="erro-senha" class="alerta" role="alert" hidden></div>
             <form id="form-senha" novalidate>
@@ -115,11 +115,11 @@
                 </div>
                 <div class="campo">
                     <label for="senha-nova">Nova senha</label>
-                    <input id="senha-nova" type="password" autocomplete="new-password" required>
+                    <input id="senha-nova" type="password" minlength="6" maxlength="72" autocomplete="new-password" required>
                 </div>
                 <div class="campo">
                     <label for="senha-confirma">Confirmar nova senha</label>
-                    <input id="senha-confirma" type="password" autocomplete="new-password" required>
+                    <input id="senha-confirma" type="password" minlength="6" maxlength="72" autocomplete="new-password" required>
                 </div>
                 <button class="btn" type="submit">Alterar senha</button>
             </form>
@@ -129,6 +129,7 @@
 
 <script src="js/routes.js"></script>
 <script src="js/api.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/aluno.js"></script>
 </body>
 </html>
