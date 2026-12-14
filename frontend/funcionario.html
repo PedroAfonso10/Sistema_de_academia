@@ -22,23 +22,23 @@
 <main class="container">
     <h1>Painel do funcionário</h1>
 
-    <div class="abas" role="tablist">
-        <button class="aba" role="tab" data-aba="alunos" aria-selected="true">Alunos</button>
-        <button class="aba" role="tab" data-aba="contratos" aria-selected="false">Contratos</button>
-        <button class="aba" role="tab" data-aba="pagamentos" aria-selected="false">Pagamentos</button>
-        <button class="aba" role="tab" data-aba="catalogo" aria-selected="false">Planos e modalidades</button>
-        <button class="aba" role="tab" data-aba="dados" aria-selected="false">Meus dados</button>
-        <button class="aba" role="tab" data-aba="senha" aria-selected="false">Senha</button>
+    <div class="abas" role="tablist" aria-label="Seções do painel do funcionário">
+        <button class="aba" id="tab-alunos" type="button" role="tab" data-aba="alunos" aria-controls="aba-alunos" aria-selected="true">Alunos</button>
+        <button class="aba" id="tab-contratos" type="button" role="tab" data-aba="contratos" aria-controls="aba-contratos" aria-selected="false">Contratos</button>
+        <button class="aba" id="tab-pagamentos" type="button" role="tab" data-aba="pagamentos" aria-controls="aba-pagamentos" aria-selected="false">Pagamentos</button>
+        <button class="aba" id="tab-catalogo" type="button" role="tab" data-aba="catalogo" aria-controls="aba-catalogo" aria-selected="false">Planos e modalidades</button>
+        <button class="aba" id="tab-dados" type="button" role="tab" data-aba="dados" aria-controls="aba-dados" aria-selected="false">Meus dados</button>
+        <button class="aba" id="tab-senha" type="button" role="tab" data-aba="senha" aria-controls="aba-senha" aria-selected="false">Senha</button>
     </div>
 
     <!-- Alunos -->
-    <section id="aba-alunos" role="tabpanel">
+    <section id="aba-alunos" role="tabpanel" aria-labelledby="tab-alunos">
         <div class="card">
             <div class="card__cabecalho">
                 <h2>Alunos</h2>
                 <div class="topbar__acoes">
-                    <label style="display:flex;gap:8px;align-items:center;font-weight:600">
-                        <input type="checkbox" id="chk-inativos" style="width:auto"> Mostrar inativos
+                    <label class="check">
+                        <input type="checkbox" id="chk-inativos"> Mostrar inativos
                     </label>
                     <button class="btn btn--sm" id="btn-novo-aluno" type="button">Cadastrar aluno</button>
                 </div>
@@ -54,7 +54,7 @@
     </section>
 
     <!-- Contratos -->
-    <section id="aba-contratos" role="tabpanel" hidden>
+    <section id="aba-contratos" role="tabpanel" aria-labelledby="tab-contratos" hidden>
         <div class="card">
             <div class="card__cabecalho">
                 <h2>Contratos</h2>
@@ -70,7 +70,7 @@
     </section>
 
     <!-- Pagamentos -->
-    <section id="aba-pagamentos" role="tabpanel" hidden>
+    <section id="aba-pagamentos" role="tabpanel" aria-labelledby="tab-pagamentos" hidden>
         <div class="card">
             <div class="card__cabecalho">
                 <h2>Pagamentos</h2>
@@ -81,7 +81,7 @@
                     <label for="filtro-contrato">Filtrar por contrato</label>
                     <input id="filtro-contrato" type="number" min="1" placeholder="Número do contrato">
                 </div>
-                <div class="campo" style="justify-content:flex-end;flex-direction:row;gap:8px;align-items:flex-end">
+                <div class="campo campo--acoes">
                     <button class="btn btn--ghost" type="submit">Filtrar</button>
                     <button class="btn btn--ghost" type="button" id="btn-limpar-filtro">Limpar</button>
                 </div>
@@ -96,12 +96,12 @@
     </section>
 
     <!-- Catálogo (leitura) -->
-    <section id="aba-catalogo" role="tabpanel" hidden>
+    <section id="aba-catalogo" role="tabpanel" aria-labelledby="tab-catalogo" hidden>
         <div class="card">
             <div class="card__cabecalho"><h2>Planos</h2></div>
             <div class="tabela-wrap">
                 <table>
-                    <thead><tr><th>Plano</th><th>Modalidades</th><th>Valor</th><th>Situação</th></tr></thead>
+                    <thead><tr><th>Plano</th><th>Modalidades</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead>
                     <tbody id="tb-planos"></tbody>
                 </table>
             </div>
@@ -118,7 +118,7 @@
     </section>
 
     <!-- Meus dados -->
-    <section id="aba-dados" role="tabpanel" hidden>
+    <section id="aba-dados" role="tabpanel" aria-labelledby="tab-dados" hidden>
         <div class="card">
             <div class="card__cabecalho"><h2>Meus dados</h2></div>
             <div id="erro-dados" class="alerta" role="alert" hidden></div>
@@ -130,17 +130,17 @@
     </section>
 
     <!-- Senha -->
-    <section id="aba-senha" role="tabpanel" hidden>
-        <div class="card" style="max-width:460px">
+    <section id="aba-senha" role="tabpanel" aria-labelledby="tab-senha" hidden>
+        <div class="card card--estreito">
             <div class="card__cabecalho"><h2>Alterar senha</h2></div>
             <div id="erro-senha" class="alerta" role="alert" hidden></div>
             <form id="form-senha" novalidate>
                 <div class="campo"><label for="senha-atual">Senha atual</label>
                     <input id="senha-atual" type="password" autocomplete="current-password" required></div>
                 <div class="campo"><label for="senha-nova">Nova senha</label>
-                    <input id="senha-nova" type="password" autocomplete="new-password" required></div>
+                    <input id="senha-nova" type="password" minlength="6" maxlength="72" autocomplete="new-password" required></div>
                 <div class="campo"><label for="senha-confirma">Confirmar nova senha</label>
-                    <input id="senha-confirma" type="password" autocomplete="new-password" required></div>
+                    <input id="senha-confirma" type="password" minlength="6" maxlength="72" autocomplete="new-password" required></div>
                 <button class="btn" type="submit">Alterar senha</button>
             </form>
         </div>
@@ -149,6 +149,7 @@
 
 <script src="js/routes.js"></script>
 <script src="js/api.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/funcionario.js"></script>
 </body>
 </html>
