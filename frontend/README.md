@@ -86,7 +86,9 @@ const API_BASE_URL = "http://localhost:8080";
 
 ```text
 frontend/
+├── index.html           # Ponto de entrada com redirecionamento por sessão
 ├── login.html           # Entrada e escolha de painel do administrador
+├── autocadastro.html    # Cadastro público de novo aluno
 ├── aluno.html           # Área do aluno
 ├── funcionario.html     # Painel do funcionário
 ├── admin.html           # Painel do administrador
@@ -95,13 +97,16 @@ frontend/
 └── js/
     ├── routes.js        # URL base, rotas da API, páginas por papel e formas de pagamento
     ├── api.js           # Sessão (JWT), apiFetch, tratamento de erros e avisos
+    ├── ui.js            # Formatação, validações alinhadas aos DTOs, modais, abas e perfil
+    ├── index.js         # Redirecionamento inicial conforme sessão
     ├── login.js         # Lógica do login
+    ├── autocadastro.js  # Lógica do autocadastro de aluno
     ├── aluno.js         # Lógica da área do aluno
     ├── funcionario.js   # Lógica do painel do funcionário
     └── admin.js         # Lógica do painel do administrador
 ```
 
-A ordem dos scripts em cada página importa: `routes.js`, depois `api.js`, depois o script da tela.
+A ordem dos scripts em cada página importa: `routes.js`, depois `api.js`, depois `ui.js` (nas telas que usam helpers compartilhados de UI) e, por fim, o script da tela.
 
 ---
 
@@ -126,9 +131,11 @@ O login aceita **e-mail ou CPF** e senha. O token recebido é salvo no `localSto
 
 ## Telas e funcionalidades
 
-### Login (`login.html`)
+### Entrada (`index.html`), Login (`login.html`) e Autocadastro (`autocadastro.html`)
 
-Formulário de acesso. Para o `ADMIN`, oferece a escolha entre os dois painéis. Não há tela de autocadastro.
+- **`index.html`**: verifica se existe sessão válida no navegador e redireciona automaticamente para o painel correspondente (ou para `login.html` quando não há sessão ou o usuário é `ADMIN`).
+- **`login.html`**: formulário de acesso por identificador (e-mail ou CPF) e senha, link para autocadastro e, para o `ADMIN`, escolha entre o painel administrativo e o de funcionário.
+- **`autocadastro.html`**: formulário público de criação de conta para alunos (`POST /alunos/autocadastro`) com validação de CPF (11 dígitos), e-mail, data de nascimento no passado e senha de 6 a 72 caracteres.
 
 ### Painel do funcionário (`funcionario.html`)
 
@@ -151,6 +158,7 @@ Formulário de acesso. Para o `ADMIN`, oferece a escolha entre os dois painéis.
 | Planos | Criar e editar com seleção de modalidades, desativar e reativar |
 | Contratos | Listar, criar e cancelar contratos ativos |
 | Pagamentos | Listar e registrar |
+| Meus dados | Atualizar nome, e-mail e data de nascimento. Perfil e data de admissão são somente leitura |
 | Minha senha | Alterar a própria senha |
 
 O administrador não consegue desativar o próprio cadastro pela tela.
@@ -159,14 +167,11 @@ O administrador não consegue desativar o próprio cadastro pela tela.
 
 | Aba | O que permite |
 |---|---|
-| Meus contratos | Listar, cancelar, ver e registrar pagamentos |
-| Planos | Consultar planos ativos e contratar |
+| Meus contratos | Listar, ver detalhes, cancelar contratos ativos, consultar e registrar pagamentos em contratos ativos |
+| Planos | Consultar planos ativos, ver modalidades incluídas e contratar |
 | Modalidades | Consultar modalidades ativas |
-| Meus dados | Atualizar dados pessoais |
+| Meus dados | Atualizar nome, e-mail e data de nascimento (CPF e matrícula são exibidos como somente leitura) |
 | Senha | Alterar a própria senha |
-
-> [!WARNING]
-> Esta tela ainda não está alinhada à API em alguns pontos. Veja [Limitações conhecidas](#limitações-conhecidas).
 
 ---
 
@@ -179,30 +184,32 @@ O administrador não consegue desativar o próprio cadastro pela tela.
 | Login | `POST /auth/login` | Login |
 | Senha própria | `PUT /auth/senha` | Todos os painéis |
 | Senha de outra pessoa | `PUT /auth/contas/{pessoaId}` | Funcionário, Admin |
+| Autocadastro de aluno | `POST /alunos/autocadastro` | Autocadastro (público) |
 | Alunos | `GET /alunos`, `POST /alunos/cadastros` | Funcionário, Admin |
 | Alunos inativos incluídos | `GET /alunos/todos` | Admin |
 | Um aluno | `GET` e `PUT /alunos/{id}` | Aluno, Funcionário, Admin |
-| Situação do aluno | `PATCH /alunos/{id}/desativar` e `/reativar` | Funcionário (só desativa pela tela), Admin |
+| Situação do aluno | `PATCH /alunos/{id}/desativar` e `/reativar` | Funcionário (desativa pela tela), Admin |
 | Funcionários | `GET /funcionarios`, `/funcionarios/todos`, `POST /funcionarios/cadastros` | Admin |
 | Um funcionário | `GET` e `PUT /funcionarios/{id}` | Funcionário (próprio), Admin |
 | Situação do funcionário | `PATCH /funcionarios/{id}/desativar` e `/reativar` | Admin |
-| Modalidades e planos | `GET /v1/modalidades`, `GET /v1/planos` | Todos os painéis |
+| Modalidades e planos | `GET /v1/modalidades`, `GET /v1/planos`, `GET /v1/planos/{id}` | Todos os painéis |
 | Gestão do catálogo | `POST` em `/v1/modalidades` e `/v1/planos`; `PATCH` em `/{id}`, `/{id}/ativar` e `/{id}/desativar` | Admin |
-| Contratos | `GET` e `POST /v1/contratos`, `PATCH /v1/contratos/{id}/cancelar` | Todos os painéis |
+| Contratos | `GET` e `POST /v1/contratos`, `GET /v1/contratos/{id}`, `PATCH /v1/contratos/{id}/cancelar` | Todos os painéis |
 | Pagamentos | `GET` e `POST /v1/pagamentos` | Todos os painéis |
-| Pagamentos de um contrato | `GET /v1/pagamentos/contrato/{contratoId}` | Aluno, Funcionário |
+| Pagamentos de um contrato | `GET /v1/pagamentos/contrato/{contratoId}` | Aluno, Funcionário, Admin |
 
-### Corpos enviados pelos painéis de funcionário e administrador
+### Corpos enviados pela interface
 
 | Operação | Campos |
 |---|---|
+| Autocadastro de aluno | `nome`, `cpf`, `email`, `dataNascimento`, `senha` |
 | Cadastrar aluno | `nome`, `cpf`, `email`, `dataNascimento` |
 | Definir senha | `senha` |
 | Cadastrar funcionário | `nome`, `cpf`, `email`, `dataNascimento`, `perfil`, `senha` |
 | Editar aluno ou funcionário | `nome`, `email`, `dataNascimento` |
 | Modalidade | `nome`, `descricao` |
 | Plano | `nome`, `valorMensal`, `duracaoMeses`, `modalidadeIds` |
-| Contrato | `alunoId`, `planoId` |
+| Contrato | `alunoId`, `planoId`, `tipoInicioContrato` (`IMEDIATO`) |
 | Pagamento | `contratoId`, `formaPagamento` (`PIX`, `CARTAO`, `BOLETO`, `DINHEIRO`) |
 | Alterar senha própria | `senhaAtual`, `novaSenha` |
 
@@ -245,25 +252,11 @@ A função devolve o JSON da resposta, ou `null` quando não há conteúdo. A me
 
 ## Limitações conhecidas
 
-### Área do aluno
-
-| Problema | Causa em `js/aluno.js` |
-|---|---|
-| **Contratar um plano falha** | O envio não inclui `alunoId`, obrigatório na API |
-| Situação do contrato aparece como "—" | Lê `situacao`/`status` em vez de `statusContrato` |
-| Botão "Cancelar" aparece em contratos cancelados ou encerrados | Mesma causa acima |
-| Valor do pagamento aparece como "—" | Lê `valor` em vez de `valorPagamento` |
-| Coluna "Descrição" dos planos fica vazia | O plano não tem `descricao`; a API devolve `modalidades` |
-| CPF e matrícula parecem editáveis, mas não mudam | A API só altera `nome`, `email` e `dataNascimento` |
-
-### Gerais
-
-- Não há tela de autocadastro, embora a rota `alunos.autocadastro` esteja declarada.
 - O funcionário não vê alunos inativos, porque a API restringe essa listagem ao administrador.
-- Não há opção para iniciar o contrato no próximo mês: a API assume início imediato.
+- Não há opção para iniciar o contrato no próximo mês (`PROXIMO_MES`): a interface envia `IMEDIATO`.
 - A situação "REGISTRADO" dos pagamentos é um texto fixo da interface.
 - As listas não têm paginação.
-- Não há testes automatizados.
+- Não há testes automatizados no frontend.
 - O token fica no `localStorage`, acessível a qualquer script da página.
 
 ---

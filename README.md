@@ -51,12 +51,9 @@ flowchart LR
 
 | Papel | O que faz |
 |---|---|
-| **Aluno** | Consulta planos e modalidades, acompanha contratos e pagamentos, atualiza seus dados e sua senha |
+| **Aluno** | Faz autocadastro, consulta planos e modalidades, contrata e cancela planos, acompanha contratos e registra pagamentos, além de atualizar seus dados e senha |
 | **Funcionário** (`FUNCIONARIO`) | Cadastra e atende alunos, cria e cancela contratos, registra pagamentos e consulta o catálogo |
 | **Administrador** (`ADMIN`) | Tem as permissões do funcionário e ainda gerencia funcionários, modalidades e planos |
-
-> [!WARNING]
-> A contratação de planos pela área do aluno não funciona na versão atual da interface. Funcionários e administradores criam contratos normalmente. Veja [Limitações conhecidas](#limitações-conhecidas).
 
 ---
 
@@ -141,7 +138,8 @@ Não abra os arquivos direto do disco (`file://`), pois a API bloqueia essa orig
 
 | O quê | Endereço |
 |---|---|
-| Aplicação | http://localhost:8000/login.html |
+| Aplicação | http://localhost:8000/index.html (ou `/login.html`) |
+| Autocadastro de aluno | http://localhost:8000/autocadastro.html |
 | API | `http://localhost:8080` |
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 
@@ -160,12 +158,14 @@ Sistema_de_academia/
 │       ├── docker-compose.yaml  # PostgreSQL 16
 │       └── pom.xml
 └── frontend/                # Interface web
+    ├── index.html
     ├── login.html
+    ├── autocadastro.html
     ├── aluno.html
     ├── funcionario.html
     ├── admin.html
     ├── css/style.css
-    └── js/                  # Rotas, cliente HTTP e lógica de cada tela
+    └── js/                  # Rotas, cliente HTTP, utilitários de UI e lógica de cada tela
 ```
 
 ---
@@ -199,11 +199,6 @@ Sistema_de_academia/
 
 ## Limitações conhecidas
 
-**Interface**
-
-- Na área do aluno, contratar um plano falha, e alguns dados de contratos e pagamentos não aparecem corretamente.
-- Não há tela de autocadastro, embora a API ofereça essa rota.
-
 **Sistema**
 
 - Não há gateway de pagamento: o pagamento é apenas registrado.
@@ -219,11 +214,10 @@ A lista completa está nos READMEs do [backend](backend/academia/README.md#6-lim
 
 ## Próximos passos
 
-1. Alinhar a área do aluno aos contratos da API.
-2. Criar testes de regras de negócio, segurança e integração.
-3. Restringir ou confirmar pagamentos registrados por alunos.
-4. Padronizar as respostas de erro, incluindo as falhas de validação.
-5. Adicionar `Dockerfile`, pipeline de CI e perfis de desenvolvimento e produção.
+1. Criar testes de regras de negócio, segurança e integração.
+2. Restringir ou confirmar pagamentos registrados por alunos.
+3. Padronizar as respostas de erro, incluindo as falhas de validação.
+4. Adicionar `Dockerfile`, pipeline de CI e perfis de desenvolvimento e produção.
 
 ---
 
