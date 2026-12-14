@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sistema de Academia</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="login">
+    <section class="login__marca">
+        <div class="login__logo">Academia</div>
+        <div>
+            <h1>Seu treino, seu plano.</h1>
+        </div>
+        <p>Acompanhe contratos, pagamentos e modalidades em um só lugar.</p>
+    </section>
+
+    <section class="login__painel">
+        <div class="login__form" role="status" aria-live="polite">
+            <h2>Sistema de Academia</h2>
+            <p id="status-redirecionamento">Verificando sessão e redirecionando para a aplicação…</p>
+            <div class="escolha">
+                <a class="btn" href="login.html">Ir para o login<small>Acessar sua conta existente</small></a>
+                <a class="btn btn--ghost" href="autocadastro.html">Cadastre-se como aluno<small>Criar uma nova conta</small></a>
+            </div>
+            <noscript>
+                <p class="alerta mt-md">O JavaScript está desativado. Use os links acima para continuar.</p>
+            </noscript>
+        </div>
+    </section>
+</main>
+
+<script src="js/routes.js"></script>
+<script src="js/api.js"></script>
+<script src="js/index.js"></script>
+</body>
+</html>
