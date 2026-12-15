@@ -2,7 +2,7 @@
 
 # Sistema de Academia
 
-**Aplicação web para gestão de alunos, funcionários, planos, contratos e mensalidades,<br>com API REST em Spring Boot e interface em HTML, CSS e JavaScript puro.**
+**Aplicação web para gestão de alunos, funcionários, planos, contratos e mensalidades,<br>desenvolvida como projeto acadêmico da disciplina de Programação Orientada a Objetos (POO).**
 
 <p>
   <img alt="Java 21" src="https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&style=for-the-badge&logoColor=white">
@@ -12,10 +12,11 @@
   <img alt="JWT" src="https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&style=for-the-badge&logoColor=white">
 </p>
 
-[Início rápido](#início-rápido) •
-[Backend](backend/academia/README.md) •
-[Frontend](frontend/README.md) •
-[Limitações](#limitações-conhecidas)
+[Objetivos](#objetivos) •
+[Funcionalidades](#funcionalidades) •
+[Documentação Técnica e Endpoints](#documentação-técnica-e-endpoints) •
+[Limitações](#limitações-conhecidas) •
+[Autores](#autores)
 
 </div>
 
@@ -23,7 +24,7 @@
 
 ## Visão geral
 
-O sistema cobre o ciclo principal de uma academia: o administrador monta o catálogo, o aluno é cadastrado, assina um plano e tem suas mensalidades registradas. Trata-se de um projeto acadêmico.
+O **Sistema de Academia** é um projeto acadêmico desenvolvido para a disciplina de **Programação Orientada a Objetos (POO)**. A aplicação modela o ciclo completo de operação de uma academia: o administrador organiza o catálogo de modalidades e planos, o aluno realiza seu cadastro (ou é cadastrado pela equipe), assina um plano por meio de um contrato e tem suas mensalidades registradas conforme a forma de pagamento escolhida.
 
 ```mermaid
 flowchart LR
@@ -33,17 +34,30 @@ flowchart LR
     D --> E[Mensalidades]
 ```
 
+> [!NOTE]
+> Este documento apresenta a **visão geral, objetivos e regras do projeto**. Toda a documentação técnica (configuração, execução local, arquitetura detalhada e testes) está nos READMEs específicos de cada módulo.
+
 ## Sumário
 
+- [Objetivos](#objetivos)
 - [Funcionalidades](#funcionalidades)
-- [Arquitetura](#arquitetura)
-- [Início rápido](#início-rápido)
-- [Estrutura do repositório](#estrutura-do-repositório)
 - [Regras de negócio](#regras-de-negócio)
-- [Documentação](#documentação)
+- [Documentação técnica e endpoints](#documentação-técnica-e-endpoints)
 - [Limitações conhecidas](#limitações-conhecidas)
 - [Próximos passos](#próximos-passos)
 - [Autores](#autores)
+
+---
+
+## Objetivos
+
+- Aplicar os conceitos de **Programação Orientada a Objetos** (encapsulamento, herança, composição, abstração e separação de responsabilidades) em um domínio real de negócio.
+- Seguir o padrão arquitetural **MVC (Model-View-Controller)** adaptado para **múltiplas camadas** — isolando controladores, regras de negócio (services), persistência (repositories), transferência de dados (DTOs/mappers) no backend e camadas de infraestrutura, domínio, serviços e apresentação no frontend.
+- Implementar **dois padrões de projeto** essenciais na arquitetura:
+  - **Factory:** centraliza a criação de objetos complexos ou instâncias específicas, encapsulando a lógica de instanciação e reduzindo o acoplamento entre os módulos.
+  - **Strategy:** encapsula diferentes variações de algoritmos ou regras de negócio (como cálculos e validações específicas) em estratégias intercambiáveis, permitindo alterar comportamentos sem modificar o código cliente.
+- Estruturar uma aplicação completa com comunicação via API REST e autenticação baseada em papéis (`ALUNO`, `FUNCIONARIO` e `ADMIN`).
+- Garantir a integridade das regras de negócio no domínio (unicidade de CPF/e-mail, exclusão lógica, contrato ativo único por aluno e controle mensal de pagamentos).
 
 ---
 
@@ -57,127 +71,14 @@ flowchart LR
 
 ---
 
-## Arquitetura
-
-```mermaid
-flowchart LR
-    U[Navegador] -->|arquivos estáticos| F[Frontend<br>HTML, CSS e JS]
-    U -->|"REST + JWT (porta 8080)"| A[API<br>Spring Boot]
-    A -->|"JPA (porta 5432)"| B[(PostgreSQL)]
-    M[Flyway] -->|migrações| B
-```
-
-| Camada | Tecnologias |
-|---|---|
-| Frontend | HTML5, CSS3 e JavaScript, sem framework e sem build |
-| API | Java 21, Spring Boot 4.1.2, Spring Security, Spring Data JPA, MapStruct, Lombok |
-| Autenticação | JWT stateless (JJWT) e senhas com BCrypt |
-| Banco de dados | PostgreSQL 16 com migrações Flyway |
-| Documentação da API | Swagger UI (springdoc-openapi) |
-| Ferramentas | Maven Wrapper e Docker Compose para o banco |
-
----
-
-## Início rápido
-
-### Pré-requisitos
-
-- Git
-- JDK 21
-- Docker com Docker Compose, ou um PostgreSQL local
-- Python ou Node.js para servir o frontend (ou a extensão Live Server)
-
-### 1. Clonar o repositório
-
-```bash
-git clone https://github.com/PedroAfonso10/Sistema_de_academia.git
-cd Sistema_de_academia
-```
-
-### 2. Configurar o ambiente
-
-Crie o arquivo `backend/academia/.env`:
-
-```dotenv
-POSTGRES_DB=academia
-POSTGRES_USER=academia_user
-POSTGRES_PASSWORD=troque_esta_senha
-
-JWT_SECRET=troque_por_um_segredo_aleatorio_com_no_minimo_32_bytes
-ADMIN_CPF=00000000000
-ADMIN_EMAIL=admin@exemplo.com
-ADMIN_SENHA=troque_esta_senha_admin
-```
-
-### 3. Subir o banco e a API
-
-No Linux ou macOS:
-
-```bash
-cd backend/academia
-docker compose up -d
-set -a; source .env; set +a
-sh ./mvnw spring-boot:run
-```
-
-> [!IMPORTANT]
-> O Docker Compose lê o `.env` sozinho, mas o Spring Boot não. No Windows ou em uma IDE, siga as [instruções do backend](backend/academia/README.md#5-pré-requisitos-e-como-executar-localmente).
-
-### 4. Servir o frontend
-
-Em outro terminal, a partir da raiz do repositório:
-
-```bash
-cd frontend
-python -m http.server 8000
-```
-
-Não abra os arquivos direto do disco (`file://`), pois a API bloqueia essa origem.
-
-### 5. Acessar
-
-| O quê | Endereço |
-|---|---|
-| Aplicação | http://localhost:8000/index.html (ou `/login.html`) |
-| Autocadastro de aluno | http://localhost:8000/autocadastro.html |
-| API | `http://localhost:8080` |
-| Swagger UI | http://localhost:8080/swagger-ui.html |
-
-Entre com o `ADMIN_EMAIL` (ou `ADMIN_CPF`) e a `ADMIN_SENHA` do `.env`. Depois cadastre, nesta ordem: modalidades, planos, alunos e contratos.
-
----
-
-## Estrutura do repositório
-
-```text
-Sistema_de_academia/
-├── backend/
-│   └── academia/            # API REST (Spring Boot)
-│       ├── src/main/java/       # Controllers, services, entidades, segurança
-│       ├── src/main/resources/  # application.yaml e migrações Flyway
-│       ├── docker-compose.yaml  # PostgreSQL 16
-│       └── pom.xml
-└── frontend/                # Interface web
-    ├── index.html
-    ├── login.html
-    ├── autocadastro.html
-    ├── aluno.html
-    ├── funcionario.html
-    ├── admin.html
-    ├── css/style.css
-    └── js/                  # Rotas, cliente HTTP, utilitários de UI e lógica de cada tela
-```
-
----
-
 ## Regras de negócio
 
 - CPF e e-mail são únicos entre alunos e funcionários.
-- A exclusão de pessoas é lógica: quem é desativado deixa de acessar, mas continua registrado.
+- A exclusão de pessoas é lógica: quem é desativado deixa de acessar o sistema, mas permanece registrado no histórico.
 - Um plano precisa de ao menos uma modalidade ativa no momento da criação.
-- Cada aluno pode ter um único contrato `ATIVO`.
-- O contrato guarda o valor mensal do plano no momento da assinatura.
-- É permitido um pagamento por contrato em cada mês-calendário.
+- Cada aluno pode ter um único contrato `ATIVO` por vez.
+- O contrato guarda o valor mensal do plano vigente no momento da assinatura.
+- É permitido apenas um pagamento por contrato em cada mês-calendário.
 
 | Forma de pagamento | Ajuste sobre o valor mensal |
 |---|---|
@@ -187,37 +88,37 @@ Sistema_de_academia/
 
 ---
 
-## Documentação
+## Documentação técnica e endpoints
+
+Toda a parte técnica (configuração de ambiente, execução local, arquitetura em camadas, modelo de dados e detalhes de integração) está organizada nos documentos específicos:
 
 | Documento | Conteúdo |
 |---|---|
-| [README do backend](backend/academia/README.md) | Arquitetura, modelo de dados, matriz de permissões, erros, variáveis de ambiente e testes |
-| [README do frontend](frontend/README.md) | Telas, integração com a API, padrões de código e solução de problemas |
-| [Swagger UI](http://localhost:8080/swagger-ui.html) | Rotas e formatos de requisição e resposta (com a API rodando) |
+| [README do backend](backend/academia/README.md) | Arquitetura da API, modelo de dados, matriz de permissões, variáveis de ambiente, execução e testes |
+| [README do frontend](frontend/README.md) | Arquitetura em camadas, telas, integração com a API, padrões de código e como servir localmente |
+| [Swagger UI (Endpoints da API)](http://localhost:8080/swagger-ui.html) | Documentação interativa com todas as rotas, parâmetros, requisições e respostas (com a API em execução) |
 
 ---
 
 ## Limitações conhecidas
 
-**Sistema**
-
-- Não há gateway de pagamento: o pagamento é apenas registrado.
+- Não há gateway de pagamento: o pagamento é apenas registrado no sistema.
 - Um aluno pode registrar, pela API, o pagamento do próprio contrato sem confirmação da equipe.
-- Não há recuperação de senha, renovação ou revogação de tokens.
-- As listagens não têm paginação.
-- Há somente um teste automatizado, de inicialização da aplicação, e nenhum pipeline de CI.
-- A configuração atual é voltada ao desenvolvimento, com SQL e logs de segurança detalhados.
+- Não há recuperação de senha, renovação ou revogação de tokens JWT.
+- As listagens não possuem paginação.
+- Há somente um teste automatizado de inicialização da aplicação no backend e nenhum pipeline de CI.
+- A configuração atual é voltada ao desenvolvimento, com logs detalhados de SQL e segurança.
 
-A lista completa está nos READMEs do [backend](backend/academia/README.md#6-limitações-conhecidas-e-escopo-atual) e do [frontend](frontend/README.md#limitações-conhecidas).
+Os detalhes técnicos de cada camada estão listados nos READMEs do [backend](backend/academia/README.md#6-limitações-conhecidas-e-escopo-atual) e do [frontend](frontend/README.md#limitações-conhecidas).
 
 ---
 
 ## Próximos passos
 
-1. Criar testes de regras de negócio, segurança e integração.
-2. Restringir ou confirmar pagamentos registrados por alunos.
-3. Padronizar as respostas de erro, incluindo as falhas de validação.
-4. Adicionar `Dockerfile`, pipeline de CI e perfis de desenvolvimento e produção.
+1. Criar testes automatizados de regras de negócio, segurança e integração.
+2. Restringir ou exigir confirmação da equipe para pagamentos registrados por alunos.
+3. Padronizar as respostas de erro, incluindo falhas de validação.
+4. Adicionar `Dockerfile`, pipeline de CI e perfis separados de desenvolvimento e produção.
 
 ---
 

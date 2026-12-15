@@ -23,12 +23,12 @@
 
 ## Visão geral
 
-O frontend é feito em HTML, CSS e JavaScript puro, sem framework, sem etapa de build e sem dependências para instalar. Cada página carrega scripts simples (sem módulos) e conversa com a API por `fetch`, enviando o token JWT no cabeçalho `Authorization`.
+O frontend é feito em HTML, CSS e JavaScript puro com ES Modules nativos, sem framework, sem etapa de build e sem dependências para instalar. Cada página carrega apenas seu módulo de entrada (`js/pages/*.page.js`) e conversa com a API por `fetch`, enviando o token JWT no cabeçalho `Authorization`.
 
-- **Três painéis:** aluno, funcionário e administrador, cada um protegido por papel.
-- **Rotas centralizadas:** todos os endereços da API ficam em `js/routes.js`.
-- **Cliente HTTP único:** sessão, erros e avisos na tela ficam em `js/api.js`.
-- **Tema claro e escuro:** segue a preferência do sistema operacional.
+- **Arquitetura em camadas:** `core` (infraestrutura HTTP/sessão), `domain` (regras, formatadores e validadores), `services` (integração REST por recurso), `ui` (componentes DOM reutilizáveis) e `pages` (controllers das telas).
+- **Três painéis + autocadastro:** aluno, funcionário, administrador e cadastro público de aluno.
+- **Rotas centralizadas:** todos os endereços da API ficam em `js/core/config.js`.
+- **Tema claro e escuro:** segue a preferência do sistema operacional com tokens em `css/tokens.css`.
 
 ## Sumário
 
@@ -67,10 +67,10 @@ Escolha uma das opções, a partir da pasta `frontend`:
 
 ### Apontar para outra API
 
-Altere a constante no início de `js/routes.js`:
+Altere a constante no início de `js/core/config.js`:
 
 ```js
-const API_BASE_URL = "http://localhost:8080";
+export const API_BASE_URL = "http://localhost:8080";
 ```
 
 ### Primeiro acesso
@@ -86,27 +86,54 @@ const API_BASE_URL = "http://localhost:8080";
 
 ```text
 frontend/
-├── index.html           # Ponto de entrada com redirecionamento por sessão
-├── login.html           # Entrada e escolha de painel do administrador
-├── autocadastro.html    # Cadastro público de novo aluno
-├── aluno.html           # Área do aluno
-├── funcionario.html     # Painel do funcionário
-├── admin.html           # Painel do administrador
+├── index.html                  # Ponto de entrada com redirecionamento por sessão
+├── login.html                  # Entrada e escolha de painel do administrador
+├── autocadastro.html           # Cadastro público de novo aluno
+├── aluno.html                  # Área do aluno
+├── funcionario.html            # Painel do funcionário
+├── admin.html                  # Painel do administrador
 ├── css/
-│   └── style.css        # Estilos e variáveis de cor, compartilhados
+│   ├── style.css               # Ponto de entrada CSS (@import das camadas)
+│   ├── tokens.css              # Design tokens (:root e tema escuro)
+│   ├── base.css                # Reset, tipografia e acessibilidade
+│   ├── components.css          # Formulários, botões, cards, tabelas, badges e modais
+│   └── layout.css              # Topbar, container, abas, autenticação e responsividade
 └── js/
-    ├── routes.js        # URL base, rotas da API, páginas por papel e formas de pagamento
-    ├── api.js           # Sessão (JWT), apiFetch, tratamento de erros e avisos
-    ├── ui.js            # Formatação, validações alinhadas aos DTOs, modais, abas e perfil
-    ├── index.js         # Redirecionamento inicial conforme sessão
-    ├── login.js         # Lógica do login
-    ├── autocadastro.js  # Lógica do autocadastro de aluno
-    ├── aluno.js         # Lógica da área do aluno
-    ├── funcionario.js   # Lógica do painel do funcionário
-    └── admin.js         # Lógica do painel do administrador
+    ├── core/
+    │   ├── config.js           # API_BASE_URL, ROUTES, PAGINAS_POR_PAPEL e formas de pagamento
+    │   ├── auth.storage.js     # Sessão JWT no localStorage, decodeJwt, requireAuth e logout
+    │   └── http.client.js      # Cliente HTTP puro (apiFetch, ApiError e tratamento de 401)
+    ├── domain/
+    │   ├── constants.js        # Limites de validação e builders de payloads DTO
+    │   ├── formatters.js       # Formatação pura (moeda, data, CPF, pagamento, modalidades)
+    │   └── validators.js       # Validadores puros alinhados aos DTOs do backend
+    ├── services/
+    │   ├── auth.service.js     # Login e gestão de senha/conta
+    │   ├── aluno.service.js    # Operações de alunos e autocadastro
+    │   ├── funcionario.service.js
+    │   ├── modalidade.service.js
+    │   ├── plano.service.js
+    │   ├── contrato.service.js
+    │   └── pagamento.service.js
+    ├── ui/
+    │   ├── feedback.js         # Toasts, alertas e registro do manipulador visual HTTP
+    │   ├── dom.js              # Helpers DOM seguros ($, esc, linhaVazia e badges)
+    │   ├── form.js             # Campos dinâmicos, somente leitura e leitura de formulários
+    │   ├── modal.js            # Modais acessíveis de formulário e detalhes
+    │   ├── tabs.js             # Controle acessível de abas
+    │   ├── account.ui.js       # Saudação, alteração de senha e seção Meus dados
+    │   ├── details.ui.js       # Modais de detalhes de contrato e plano
+    │   └── crud-table.js       # Gerenciador CRUD tabular reutilizável
+    └── pages/
+        ├── index.page.js       # Redirecionamento inicial conforme sessão
+        ├── login.page.js       # Controller do login e escolha do admin
+        ├── autocadastro.page.js
+        ├── aluno.page.js
+        ├── funcionario.page.js
+        └── admin.page.js
 ```
 
-A ordem dos scripts em cada página importa: `routes.js`, depois `api.js`, depois `ui.js` (nas telas que usam helpers compartilhados de UI) e, por fim, o script da tela.
+Cada página HTML importa apenas seu módulo de entrada com `<script type="module" src="js/pages/<tela>.page.js"></script>`, resolvendo explicitamente as dependências entre camadas.
 
 ---
 
@@ -218,12 +245,11 @@ O cadastro de aluno pela equipe acontece em **duas etapas**: primeiro `POST /alu
 ### Cliente HTTP
 
 ```js
-const alunos = await apiFetch(ROUTES.alunos.listar);
+import { PagamentoService } from "../services/pagamento.service.js";
+import { AlunoService } from "../services/aluno.service.js";
 
-await apiFetch(ROUTES.pagamentos.base, {
-    method: "POST",
-    body: { contratoId: 1, formaPagamento: "PIX" },
-});
+const alunos = await AlunoService.listar();
+await PagamentoService.registrar({ contratoId: 1, formaPagamento: "PIX" });
 ```
 
 | Opção | Padrão | Efeito |
@@ -241,11 +267,11 @@ A função devolve o JSON da resposta, ou `null` quando não há conteúdo. A me
 ## Padrões de interface e código
 
 - **Vocabulário do domínio:** use sempre "funcionário" (`FUNCIONARIO`).
-- **Estilo visual:** reaproveite as classes de `style.css` (`card`, `btn`, `campo`, `badge`, `modal`, `abas`) e as variáveis de cor em `:root`.
+- **Estilo visual:** reaproveite os tokens de `css/tokens.css` e as classes de `css/components.css` e `css/layout.css` (`card`, `btn`, `campo`, `badge`, `modal`, `abas`).
 - **Fonte:** Archivo, carregada do Google Fonts, com alternativas do sistema.
 - **Segurança na tela:** passe todo texto vindo da API por `esc()` antes de usar em `innerHTML`.
-- **Contrato com a API:** use os nomes de campo dos DTOs do backend.
-- **Rotas novas:** declare em `routes.js`, sem escrever URLs nos scripts das telas.
+- **Contrato com a API:** use os nomes de campo dos DTOs do backend e centralize chamadas HTTP em `js/services/`.
+- **Rotas novas:** declare em `js/core/config.js`, sem escrever URLs nos serviços ou páginas.
 - **Senhas:** nos painéis de funcionário e administrador, têm de 6 a 72 caracteres e são enviadas como digitadas.
 
 ---
